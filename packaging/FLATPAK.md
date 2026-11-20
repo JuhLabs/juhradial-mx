@@ -40,6 +40,24 @@ upstream commit `33d01b2e6a4cce0f7fa0dee1fca128c80dce161e`:
 - Duplicate launches, independent daemon/overlay restarts and shutdown passed.
 - The upstream GUI frame-timing benchmark stalled; no benchmark result is claimed.
 
+## Start at login tests
+
+KDE's real portal returned `autostart=true` when enabled and generated an entry
+running `flatpak run --command=juhradial-mx org.juhlabs.JuhRadialMX --background`.
+Disabling returned `autostart=false` and removed the entry. The test left startup
+disabled. No extra Flatpak permissions or dependencies were needed.
+
+Private-bus wire tests cover immediate replies, enable/disable, denial,
+cancellation, service errors, missing results, duplicate requests and confirmed
+backend state. Run them in an environment with PyQt6 and PyGObject:
+
+```sh
+dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 tests/test_flatpak_background.py
+```
+
+Without the explicit test-bus marker they skip, so ordinary test discovery cannot
+send requests to the desktop portal.
+
 ## Remaining limitations
 
 - `--device=all` remains necessary for the current hidraw/evdev/uinput design.
@@ -48,8 +66,13 @@ upstream commit `33d01b2e6a4cce0f7fa0dee1fca128c80dce161e`:
   suitable ACLs and input-group membership. Clean-host operation is unverified.
 - KWin scripting access is powerful. The overlay still needs XWayland for
   positioning; the settings window can use native Wayland.
-- Login autostart is explicitly unavailable until Background portal integration
-  is implemented. No host autostart file or service is installed.
+- Login autostart uses the Background portal. The desktop creates/removes the
+  startup entry after approval; the app never writes host autostart files or
+  installs a service. The command is `juhradial-mx --background`, so Settings
+  does not open at login. Cancellation/errors preserve the previous setting.
+  This requires a normal Flatpak installation discoverable by the desktop;
+  a custom project-local `FLATPAK_USER_DIR` is only suitable for testing.
+  Actual logout/login was not tested.
 - Commands targeting host programs are restricted to the sandbox. Arbitrary
   host program launching requires further integration; no host escape is added.
 - Network sharing is not granted, so cross-computer Flow and network update

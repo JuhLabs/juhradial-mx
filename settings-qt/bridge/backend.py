@@ -5052,8 +5052,7 @@ class Backend(QObject):
     @pyqtSlot(bool)
     def setStartAtLogin(self, on):
         if os.environ.get("FLATPAK_ID"):
-            self.setLocal("app.start_at_login", False)
-            self.toast.emit(_("Start at login is not available in this experimental Flatpak."))
+            self._request_flatpak_autostart(bool(on))
             return
         self.setLocal("app.start_at_login", bool(on))
         try:
@@ -5063,6 +5062,49 @@ class Backend(QObject):
                 AUTOSTART.unlink()
         except Exception as e:
             self.toast.emit(_("Autostart: {error}").format(error=e))
+
+    @pyqtProperty(bool, notify=configChanged)
+    def autostartPending(self):
+        return getattr(self, "_autostart_process", None) is not None
+
+    def _request_flatpak_autostart(self, on):
+        if self.autostartPending:
+            return
+        process = QProcess(self)
+        self._autostart_process = process
+        self._autostart_requested = on
+        self._autostart_error = ""
+        self.configChanged.emit()
+
+        def complete(exit_code, *unused):
+            if getattr(self, "_autostart_process", None) is not process:
+                return
+            self._autostart_process = None
+            try:
+                raw = bytes(process.readAllStandardOutput()).decode("utf-8")
+                result = json.loads(raw)
+                if exit_code != 0 or "error" in result:
+                    raise ValueError(result.get("error", "The desktop startup request failed."))
+                if not isinstance(result.get("autostart"), bool):
+                    raise ValueError("The desktop did not return an autostart result.")
+                confirmed = result["autostart"]
+                self.setLocal("app.autostart_portal_confirmed", True)
+                self.setLocal("app.start_at_login", confirmed)
+                if confirmed != on:
+                    self._autostart_error = _("The desktop did not approve the requested startup setting.")
+                    self.toast.emit(self._autostart_error)
+            except (ValueError, TypeError) as error:
+                self._autostart_error = str(error)
+                self.toast.emit(_("Autostart: {error}").format(error=error))
+            finally:
+                process.deleteLater()
+                self.configChanged.emit()
+
+        process.finished.connect(complete)
+        process.errorOccurred.connect(
+            lambda error: complete(-1) if error == QProcess.ProcessError.FailedToStart else None)
+        helper = pathlib.Path(__file__).with_name("background_portal.py")
+        process.start(sys.executable, [str(helper), "enable" if on else "disable"])
 
     @staticmethod
     def _installed_launcher():
@@ -6127,7 +6169,15 @@ class Backend(QObject):
     @pyqtSlot(result="QVariant")
     def autostartStatus(self):
         if os.environ.get("FLATPAK_ID"):
-            return {"ok": False, "text": _("Start at login is not available in this experimental Flatpak.")}
+            if self.autostartPending:
+                return {"ok": True, "text": _("Waiting for the desktop to confirm…")}
+            error = getattr(self, "_autostart_error", "")
+            if error:
+                return {"ok": False, "text": error}
+            on = bool(self.get("app.start_at_login", False))
+            if on and not self.get("app.autostart_portal_confirmed", False):
+                return {"ok": False, "text": _("Ask your desktop to enable start at login.")}
+            return {"ok": True, "text": (_("Startup was approved by your desktop.") if on else "")}
         on = bool(self.get("app.start_at_login", True))
         if not on:
             return {"ok": True, "text": ""}
@@ -6143,7 +6193,7 @@ class Backend(QObject):
     @pyqtSlot()
     def repairAutostart(self):
         if os.environ.get("FLATPAK_ID"):
-            self.setStartAtLogin(False)
+            self.setStartAtLogin(getattr(self, "_autostart_requested", bool(self.get("app.start_at_login", False))))
             return
         try:
             self._write_autostart(self._find_launcher())
