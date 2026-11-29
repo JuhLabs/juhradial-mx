@@ -425,10 +425,18 @@ impl JuhRadialService {
                         );
 
                         // Re-apply volatile thumb-wheel divert from the new
-                        // config. Diverted modes (Volume/Zoom) invert in
-                        // software (hidraw reader); native Horizontal Scroll
-                        // inverts in hardware, so the invert byte must be
-                        // pushed here too or a reload wipes it (issue #127).
+                        // config, with the applied per-app profile's mode (as
+                        // profiles.json has it now) on top, or a save drops
+                        // the profile's divert until the next focus change.
+                        // Read under the manager lock, ordered against the
+                        // focus consumer's restore. Diverted modes
+                        // (Volume/Zoom) invert in software (hidraw reader);
+                        // native Horizontal Scroll inverts in hardware, so the
+                        // invert byte must be pushed here too or a reload
+                        // wipes it (issue #127).
+                        let thumbwheel_config = thumbwheel_config.with_profile_mode(
+                            crate::profiles::thumbwheel_mode_in(&self.active_profile, &hardware),
+                        );
                         if manager.thumbwheel_supported() {
                             match manager.set_thumbwheel_reporting(
                                 thumbwheel_config.is_diverted(),
@@ -440,6 +448,23 @@ impl JuhRadialService {
                                     "Thumb-wheel reporting re-applied on reload"
                                 ),
                                 Err(e) => tracing::warn!(error = %e, "Failed to re-apply thumb-wheel reporting"),
+                            }
+                        }
+
+                        // Refresh the shared per-app hardware profile map from
+                        // profiles.json so a UI save takes effect without a
+                        // daemon restart. The focus-change consumer reads this
+                        // map directly. Published under the manager lock, in
+                        // the same critical section as the thumb-wheel write
+                        // above, so a wake re-apply (manager lock, then this
+                        // map) never reads the old map and undoes the write.
+                        match self.hardware_profiles.write() {
+                            Ok(mut map) => {
+                                tracing::info!(count = hardware.len(), "Per-app hardware profiles reloaded");
+                                *map = hardware;
+                            }
+                            Err(e) => {
+                                tracing::error!(error = %e, "Failed to lock hardware profiles for reload");
                             }
                         }
 
@@ -486,19 +511,6 @@ impl JuhRadialService {
                     Err(e) => {
                         tracing::error!(error = %e, "Failed to lock haptic manager for update");
                         return Err(fdo::Error::Failed(format!("Haptic manager lock error: {}", e)));
-                    }
-                }
-
-                // Refresh the shared per-app hardware profile map from
-                // profiles.json so a UI save takes effect without a daemon
-                // restart. The focus-change consumer reads this map directly.
-                match self.hardware_profiles.write() {
-                    Ok(mut map) => {
-                        tracing::info!(count = hardware.len(), "Per-app hardware profiles reloaded");
-                        *map = hardware;
-                    }
-                    Err(e) => {
-                        tracing::error!(error = %e, "Failed to lock hardware profiles for reload");
                     }
                 }
 

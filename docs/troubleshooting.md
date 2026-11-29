@@ -362,6 +362,56 @@ Re-plugging the dongle also forces a reconnect on older builds. If `ps -ef | gre
 
 ---
 
+## Cursor stutter
+
+### Problem: the whole cursor freezes for a second or two, only while the daemon runs
+
+**Cause.** To keep the gesture button's fallback code (and any macro-bound button) away from the desktop, the daemon grabs the MX mouse exclusively and re-sends every event through a virtual mouse named `JuhRadial Virtual Mouse`. If that forwarding is held up, the pointer stops until it catches up ([#210](https://github.com/JuhLabs/juhradial-mx/issues/210)).
+
+**Diagnose.** Builds newer than 0.4.5-beta.6 log a warning whenever a movement frame reaches the virtual mouse more than 100 ms late or the write itself takes more than 50 ms (at most one line per second):
+
+```bash
+journalctl --user -u juhradialmx-daemon | grep "Pointer forwarding stalled"
+```
+
+`lag_ms` is how late the frame was, `emit_ms` how long the write took. Two environment switches narrow it down further. Each is read once at startup and logs a warning while it is on:
+
+- `JUHRADIAL_NO_BATTERY_POLL=1` turns off the periodic battery query. If the freezes stop, the HID++ battery round trip is involved. The same poll is also one of the ways the daemon notices that a sleeping Bolt mouse woke up ([#102](https://github.com/JuhLabs/juhradial-mx/issues/102)), so with this switch on the gesture button can stay dead after a sleep. Use it for diagnosis only.
+- `JUHRADIAL_NO_GRAB=1` skips the exclusive grab and the virtual mouse, so the pointer goes straight from the mouse to the desktop. If the freezes stop, the forwarding path is involved. While it is on, the gesture button's fallback code (browser back) may also reach the desktop.
+
+Set one at a time on the service, reproduce, then remove it again:
+
+```bash
+systemctl --user edit juhradialmx-daemon
+# In the editor, add:
+#   [Service]
+#   Environment=JUHRADIAL_NO_BATTERY_POLL=1
+systemctl --user restart juhradialmx-daemon
+
+# When done, drop the override:
+systemctl --user revert juhradialmx-daemon
+systemctl --user restart juhradialmx-daemon
+```
+
+Or try it once in the foreground: `systemctl --user stop juhradialmx-daemon`, then `JUHRADIAL_NO_GRAB=1 /usr/local/bin/juhradiald --verbose`. Include the result and the warning lines in the issue.
+
+### Problem: the cursor stutters or lags with a Bolt or Unifying receiver, also without the daemon
+
+**Cause.** USB 3.0 interferes with 2.4 GHz wireless. The 5 Gbit/s signal on a USB 3.0 link is scrambled so that its energy spreads over a wide band, and that band reaches up through 2.4 to 2.5 GHz, where Logi Bolt, Unifying, Bluetooth and Wi-Fi all work. The noise leaks from USB 3.0 ports, cables and devices (external drives and hubs are the usual sources). Because it sits inside the band the receiver listens on, it cannot be filtered out: it raises the noise floor at the receiver, packets from the mouse get lost and re-sent, and the pointer stutters or lags. Intel described this in a 2012 white paper, and Logitech's own support pages give the same advice as below.
+
+It has nothing to do with JuhRadial MX and shows on Windows and macOS just the same. Typical signs: it is worse while a USB 3.0 drive or hub next to the receiver is busy, the mouse behaves better close to the receiver, and unplugging and replugging helps for a while and then it comes back.
+
+**Fix.**
+
+1. Plug the receiver into a USB 2.0 port (black, not blue), ideally on the other side of the computer from USB 3.0 devices in use.
+2. No USB 2.0 port: put the receiver on a short USB 2.0 extension cable and place it on the desk, near the mouse and away from USB 3.0 ports, hubs and drives. A few centimetres of distance already helps.
+3. Keep the receiver out of USB 3.0 hubs and docks, and away from a Wi-Fi antenna.
+4. To narrow it down, pair the mouse over Bluetooth for a while. If the stutter is gone there, the problem is somewhere in the receiver connection (its spot, the port or the receiver itself); moving the receiver as in steps 1 and 2 and trying again tells you whether its spot was the cause.
+
+To tell this apart from the freeze above: stop the daemon (`systemctl --user stop juhradialmx-daemon`). If the stutter stays, the daemon's forwarding is not the cause. Interference is then one of the things left to check, by moving the receiver; a USB, driver or compositor problem can look the same.
+
+---
+
 ## Haptics and battery
 
 ### Problem: no haptic feedback, and battery/DPI/Easy-Switch fields are empty

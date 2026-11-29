@@ -896,6 +896,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         trigger_map,
         active_window_tx.clone(),
         hardware_profiles.clone(),
+        replay_ctx.active_profile.clone(),
     )
     .await
     {
@@ -1012,7 +1013,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Spawn battery status updater (shares HidppDevice with haptic via SharedHapticManager)
     let battery_radio_recovered = hotplug_wake.hidpp.clone();
+    // Diagnosis only (issue #210): the poll also detects a Bolt radio wake
+    // (issue #102), so diverts are not re-applied after a sleep without it.
+    let no_battery_poll = switch_enabled(std::env::var("JUHRADIAL_NO_BATTERY_POLL").ok().as_deref());
+    if no_battery_poll {
+        warn!("JUHRADIAL_NO_BATTERY_POLL=1: periodic battery query disabled (troubleshooting only)");
+    }
     let battery_handle = tokio::spawn(async move {
+        if no_battery_poll {
+            // Stay pending: this task ending would end the shutdown select below.
+            return std::future::pending().await;
+        }
         start_battery_updater_shared(
             battery_state,
             haptic_manager_for_battery,
@@ -1146,7 +1157,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             // True while the last applied profile overrode the thumb wheel,
             // so leaving its app restores the global divert/invert instead of
             // latching the profile's state everywhere (issue #127 review).
-            let mut thumbwheel_overridden = false;
             // Classes already announced through NewAppSeen during this run.
             let mut seen_apps: HashSet<String> = HashSet::new();
             // Device state before the first profile applied: what leaving
@@ -1221,43 +1231,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                 // Lookup is case-insensitive: keys are lowercased at load, so
                 // lowercase the incoming class (window-tracker sources vary).
-                let hw = {
-                    let map = match hw_profiles.read() {
-                        Ok(map) => map,
-                        Err(e) => {
-                            error!(error = %e, "Failed to read shared hardware profiles");
-                            continue;
-                        }
-                    };
-                    map.get(&class.to_lowercase()).cloned()
+                let hw = match hw_profiles.read() {
+                    Ok(map) => map.get(&class.to_lowercase()).cloned(),
+                    Err(e) => {
+                        error!(error = %e, "Failed to read shared hardware profiles");
+                        continue;
+                    }
                 };
 
-                // Restore the global thumb-wheel state when leaving profiled
-                // coverage (no profile, or one that doesn't touch the wheel).
-                let profile_sets_tw = hw.as_ref().is_some_and(|h| h.thumbwheel.is_some());
-                if thumbwheel_overridden && !profile_sets_tw {
-                    thumbwheel_overridden = false;
-                    let tw = hw_config
-                        .read()
-                        .map(|c| c.thumbwheel.clone())
-                        .unwrap_or_default();
-                    let mgr_tw = hw_manager.clone();
-                    let _ = tokio::task::spawn_blocking(move || {
-                        if let Ok(mut m) = mgr_tw.lock() {
-                            if m.thumbwheel_supported() {
-                                let _ = m.set_thumbwheel_reporting(
-                                    tw.is_diverted(),
-                                    tw.hardware_invert(),
-                                );
-                            }
-                        }
-                    })
-                    .await;
-                }
-                thumbwheel_overridden = thumbwheel_overridden || profile_sets_tw;
-
                 // ActiveProfileChanged carries the app class whose profile is
-                // now applied, or "" once the focus leaves profiled apps.
+                // now applied, or "" once the focus leaves profiled apps. The
+                // shared cell is written before any device write below, so a
+                // wake re-apply in between never re-diverts for the old app.
                 let now_active = if hw.is_some() { class.to_lowercase() } else { String::new() };
                 let entering = active_profile.is_empty() && !now_active.is_empty();
                 let profile_changed = now_active != active_profile;
@@ -1300,10 +1285,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     None => info!("Focus left profiled apps; restoring global pointer and scroll state"),
                 }
                 let mgr = hw_manager.clone();
-                let (thumbwheel_invert, unit_key) = hw_config
-                    .read()
-                    .map(|c| (c.thumbwheel.invert, c.active_unit.clone()))
-                    .unwrap_or((false, None));
+                let unit_key = hw_config.read().map(|c| c.active_unit.clone()).unwrap_or(None);
+                let tw_config = hw_config.clone();
+                let tw_replay = focus_replay.clone();
                 let gaming_dpi = focus_replay.gaming_dpi();
                 let prior = baseline;
                 let captured = tokio::task::spawn_blocking(move || {
@@ -1329,18 +1313,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let state = juhradiald::replay::effective_state(globals, hw.as_ref(), gaming_dpi);
                     let (tried, failed) = juhradiald::replay::apply(&mut *m, &state);
                     debug!(tried, failed, "Profile pointer/scroll state written");
-                    if let Some(hw) = &hw {
-                        // Thumb-wheel override (the global restore is above).
-                        let tw_only = juhradiald::profiles::HardwareProfile {
-                            thumbwheel: hw.thumbwheel,
-                            ..Default::default()
-                        };
-                        juhradiald::profiles::apply_hardware_profile(
-                            &tw_only,
-                            &mut m,
-                            thumbwheel_invert,
-                            globals.natural.unwrap_or(false),
+                    if m.thumbwheel_supported() {
+                        // The thumb wheel on every profile change, from the
+                        // live profile and not the snapshot above: a
+                        // ReloadConfig since then may have given this app a
+                        // wheel mode, changed it or dropped it. With no mode
+                        // this writes the global state, which is also what
+                        // leaving a profile needs.
+                        let (divert, invert) = live_thumbwheel_reporting(
+                            &tw_config,
+                            &tw_replay.active_profile,
+                            &tw_replay.hardware_profiles,
                         );
+                        match m.set_thumbwheel_reporting(divert, invert) {
+                            Ok(()) => info!(divert, invert, "Hardware profile: thumb-wheel applied"),
+                            Err(e) => warn!(error = %e, "Hardware profile: set_thumbwheel_reporting failed"),
+                        }
                     }
                     base
                 })
@@ -1780,15 +1768,36 @@ async fn hidraw_listener_mismatch(
     };
     loop {
         tokio::time::sleep(Duration::from_secs(5)).await;
-        let (manager_path, manager_generation) = haptic_manager
-            .lock()
-            .ok()
+        // try_lock: the battery poll holds this mutex for a whole HID++ round
+        // trip (up to a second), and waiting here would park a tokio worker
+        // the evdev forwarding task may need (issue #210). A busy (or
+        // poisoned) lock skips this tick; the check runs again in 5 s.
+        let Ok((manager_path, manager_generation)) = haptic_manager
+            .try_lock()
             .map(|m| (m.device_path(), m.connection_generation()))
-            .unwrap_or((None, listener_generation));
+        else {
+            continue;
+        };
         if listener_is_stale(&listener_path, listener_generation, manager_path.as_deref(), manager_generation) {
             return;
         }
     }
+}
+
+/// Read the shared HID++ manager on the blocking pool. The battery poll holds
+/// its std mutex for a whole HID++ round trip (up to a second), and waiting
+/// for it on a tokio worker can stall the evdev forwarding task (issue #210).
+/// `None` when the lock is poisoned, like the `lock().ok()` it replaces.
+async fn read_manager<T, F>(haptic_manager: &SharedHapticManager, read: F) -> Option<T>
+where
+    T: Send + 'static,
+    F: FnOnce(&juhradiald::hidpp::HapticManager) -> T + Send + 'static,
+{
+    let manager = haptic_manager.clone();
+    tokio::task::spawn_blocking(move || manager.lock().ok().map(|m| read(&m)))
+        .await
+        .ok()
+        .flatten()
 }
 
 /// Whether `run_hidraw_loop` should retry immediately rather than opening the
@@ -1805,29 +1814,29 @@ fn should_retry_for_late_connect(refreshed: bool, manager_device_path: Option<&s
 /// Like button divert, thumb-wheel reporting (HID++ 0x2150) is volatile and is
 /// reset by Easy-Switch host changes, so it is re-applied on every (re)connect.
 /// The returned feature index lets the hidraw reader disambiguate diverted
-/// rotation notifications from diverted button events.
+/// rotation notifications from diverted button events. A wake keeps the
+/// applied per-app profile's mode instead of falling back to the global one;
+/// it is read under the manager lock, so a focus change's restore or divert
+/// that held the lock first is never undone with a stale profile.
 async fn apply_thumbwheel_reporting(
     haptic_manager: SharedHapticManager,
     shared_config: juhradiald::config::SharedConfig,
+    replay: juhradiald::replay::ReplayContext,
 ) -> Option<u8> {
     match tokio::task::spawn_blocking(move || {
-        let tw = shared_config
-            .read()
-            .map(|c| c.thumbwheel.clone())
-            .unwrap_or_default();
         let mut manager = haptic_manager.lock().unwrap();
+        let (diverted, invert) =
+            live_thumbwheel_reporting(&shared_config, &replay.active_profile, &replay.hardware_profiles);
         if !manager.thumbwheel_supported() {
             return None;
         }
-        // Diverted modes (Volume/Zoom) invert in software in the hidraw
-        // reader; native Horizontal Scroll inverts in hardware, so the invert
-        // byte must survive every re-apply (issue #127).
-        match manager.set_thumbwheel_reporting(tw.is_diverted(), tw.hardware_invert()) {
-            Ok(()) => info!(
-                diverted = tw.is_diverted(),
-                invert = tw.hardware_invert(),
-                "Thumb-wheel reporting applied"
-            ),
+        match manager.set_thumbwheel_reporting(diverted, invert) {
+            Ok(()) => {
+                info!(diverted, invert, "Thumb-wheel reporting applied");
+                if first_diverted_apply(&THUMBWHEEL_CAPS_LOGGED, diverted) {
+                    let _ = manager.thumbwheel_capabilities();
+                }
+            }
             Err(e) => warn!(error = %e, "Failed to apply thumb-wheel reporting"),
         }
         manager.thumbwheel_feature_index()
@@ -1840,6 +1849,32 @@ async fn apply_thumbwheel_reporting(
             None
         }
     }
+}
+
+/// The thumb-wheel (divert, hardware invert) to write now: the global config
+/// with the applied per-app profile's mode on top. Diverted modes
+/// (Volume/Zoom) invert in software in the hidraw reader; native Horizontal
+/// Scroll inverts in hardware, so the invert byte must survive every write
+/// (issue #127). Call with the manager lock held: ReloadConfig stores config
+/// before, and publishes the map in, that lock, so a live read never undoes
+/// its write with a stale snapshot.
+fn live_thumbwheel_reporting(
+    config: &juhradiald::config::SharedConfig,
+    active: &juhradiald::replay::SharedActiveProfile,
+    profiles: &SharedHardwareProfiles,
+) -> (bool, bool) {
+    let global = config.read().map(|c| c.thumbwheel.clone()).unwrap_or_default();
+    let tw = global.with_profile_mode(juhradiald::profiles::active_thumbwheel_mode(active, profiles));
+    (tw.is_diverted(), tw.hardware_invert())
+}
+
+/// Set once the thumb wheel's counts per revolution have been read this run.
+static THUMBWHEEL_CAPS_LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// True only for the first diverted apply of the run: the resolution log
+/// costs a HID++ request, which a reconnect should not pay again.
+fn first_diverted_apply(logged: &std::sync::atomic::AtomicBool, diverted: bool) -> bool {
+    diverted && !logged.swap(true, std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Read the discovered notification feature indices (battery/host/DPI/ratchet)
@@ -2324,6 +2359,7 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
     handler.set_kwin_scripting(kwin.scripting);
     handler.set_gaming_mode(kwin.gaming);
     handler.set_gesture_tracker(gesture_tracker);
+    handler.set_profile_source(replay.active_profile.clone(), replay.hardware_profiles.clone());
 
     loop {
         // Re-read the reassigned buttons each cycle so a config change is
@@ -2345,10 +2381,11 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
         }
         {
             use juhradiald::link_state::{report, LinkState, Transport};
-            let (transport, index, known) = haptic_manager
-                .lock()
-                .map(|m| (m.connection_type(), m.device_index(), m.device_path().is_some()))
-                .unwrap_or((None, None, false));
+            let (transport, index, known) = read_manager(&haptic_manager, |m| {
+                (m.connection_type(), m.device_index(), m.device_path().is_some())
+            })
+            .await
+            .unwrap_or((None, None, false));
             handler.set_mouse_device_index(index);
             if refreshed {
                 report(LinkState::Connected, transport.map(Transport::from));
@@ -2414,7 +2451,8 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
         // Re-apply thumb-wheel divert (volatile) and refresh the feature index
         // the reader uses to route rotation notifications.
         let tw_index =
-            apply_thumbwheel_reporting(haptic_manager.clone(), config_for_thumbwheel.clone()).await;
+            apply_thumbwheel_reporting(haptic_manager.clone(), config_for_thumbwheel.clone(), replay.clone())
+                .await;
         handler.set_thumbwheel_feature_index(tw_index);
 
         // Refresh notification feature indices for live hardware readback. Like
@@ -2431,7 +2469,7 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
         // stale "not refreshed" view (issue #192). Loop immediately so the
         // next pass re-reads the now-connected manager and divert/replay run
         // against live state.
-        let late_connect_path = haptic_manager.lock().ok().and_then(|m| m.device_path());
+        let late_connect_path = read_manager(&haptic_manager, |m| m.device_path()).await.flatten();
         if should_retry_for_late_connect(refreshed, late_connect_path.as_deref()) {
             debug!("HID++ manager connected since last refresh; retrying hidraw loop immediately");
             continue;
@@ -2457,7 +2495,7 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
         // open the other receiver, leaving the listener deaf. The manager
         // may also have been connected by the battery updater even when the
         // refresh above found nothing, so always prefer its live path.
-        if let Some(path) = haptic_manager.lock().ok().and_then(|m| m.device_path()) {
+        if let Some(path) = read_manager(&haptic_manager, |m| m.device_path()).await.flatten() {
             preferred_path = Some(path);
         }
 
@@ -2498,10 +2536,8 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
                 // case no events arrive, so nothing else would ever
                 // re-trigger this loop.
                 let listener_path = handler.device_path();
-                let listener_generation = haptic_manager
-                    .lock()
-                    .ok()
-                    .map(|m| m.connection_generation())
+                let listener_generation = read_manager(&haptic_manager, |m| m.connection_generation())
+                    .await
                     .unwrap_or(0);
                 let start_result = tokio::select! {
                     result = handler.start() => Some(result),
@@ -2598,6 +2634,13 @@ async fn run_evdev_loop(
     handler.set_gaming_mode(kwin.gaming);
     handler.set_gesture_tracker(gesture_tracker);
     handler.set_hotplug(hotplug.clone());
+    if switch_enabled(std::env::var("JUHRADIAL_NO_GRAB").ok().as_deref()) {
+        warn!(
+            "JUHRADIAL_NO_GRAB=1: the MX mouse is not grabbed and no virtual mouse is created \
+             (troubleshooting only); the gesture button's fallback code may reach the desktop"
+        );
+        handler.set_grab_disabled(true);
+    }
 
     let mut logged_waiting = false;
 
@@ -2662,6 +2705,11 @@ async fn run_evdev_loop(
             }
         }
     }
+}
+
+/// Whether a troubleshooting environment switch is on: only the value "1".
+fn switch_enabled(value: Option<&str>) -> bool {
+    value.map(str::trim) == Some("1")
 }
 
 /// Read generic_trigger_button from ~/.config/juhradial/config.json
@@ -3713,6 +3761,92 @@ mod tests {
     }
 
     #[test]
+    fn thumbwheel_caps_are_read_once_on_the_first_diverted_apply() {
+        use std::sync::atomic::AtomicBool;
+        let logged = AtomicBool::new(false);
+        assert!(!first_diverted_apply(&logged, false), "native wheel: nothing to read yet");
+        assert!(first_diverted_apply(&logged, true));
+        assert!(!first_diverted_apply(&logged, true), "not again on a wake");
+    }
+
+    fn wheel_state(
+        mode: juhradiald::config::ThumbwheelMode,
+        invert: bool,
+        active: Option<&str>,
+    ) -> (juhradiald::config::SharedConfig, juhradiald::replay::SharedActiveProfile, SharedHardwareProfiles) {
+        let config = juhradiald::config::new_shared_config();
+        config.write().unwrap().thumbwheel = juhradiald::config::ThumbwheelConfig { mode, invert, ..Default::default() };
+        let cell = juhradiald::replay::new_shared_active_profile();
+        *cell.write().unwrap() = active.map(String::from);
+        (config, cell, SharedHardwareProfiles::default())
+    }
+
+    fn wheel_profile(mode: juhradiald::config::ThumbwheelMode) -> juhradiald::profiles::HardwareProfile {
+        juhradiald::profiles::HardwareProfile { thumbwheel: Some(mode), ..Default::default() }
+    }
+
+    /// The focus loop snapshots the profile, then a ReloadConfig swaps the
+    /// map before the loop gets the manager lock: the write must follow the
+    /// reloaded map, not the snapshot, or the wheel stays diverted while the
+    /// rotation handler resolves the new mode.
+    /// Global Off, entering an app whose profile had no wheel mode when the
+    /// focus loop looked it up; a reload then gives it Volume. The write on
+    /// the profile change must divert, though the snapshot said nothing.
+    #[test]
+    fn a_wheel_mode_added_after_the_snapshot_is_applied_on_the_profile_change() {
+        use juhradiald::config::ThumbwheelMode::{Off, Volume};
+        let (config, cell, profiles) = wheel_state(Off, false, Some("kate"));
+        profiles.write().unwrap().insert("kate".into(), juhradiald::profiles::HardwareProfile::default());
+        let snapshot = profiles.read().unwrap().get("kate").cloned();
+        assert_eq!(snapshot.and_then(|h| h.thumbwheel), None, "no wheel mode at lookup");
+
+        *profiles.write().unwrap() = HashMap::from([("kate".to_string(), wheel_profile(Volume))]);
+        assert_eq!(live_thumbwheel_reporting(&config, &cell, &profiles), (true, false), "diverted for Volume");
+
+        // Leaving for an app with no profile: the same write gives global Off.
+        *cell.write().unwrap() = None;
+        assert_eq!(live_thumbwheel_reporting(&config, &cell, &profiles), (false, false));
+    }
+
+    #[test]
+    fn focus_wheel_write_follows_a_reload_after_the_snapshot() {
+        use juhradiald::config::ThumbwheelMode::{Off, Volume};
+        let (config, cell, profiles) = wheel_state(Volume, true, Some("firefox"));
+        profiles.write().unwrap().insert("firefox".into(), wheel_profile(Volume));
+        let snapshot = profiles.read().unwrap().get("firefox").cloned();
+        assert_eq!(snapshot.and_then(|h| h.thumbwheel), Some(Volume));
+
+        *profiles.write().unwrap() = HashMap::from([("firefox".to_string(), wheel_profile(Off))]);
+        assert_eq!(live_thumbwheel_reporting(&config, &cell, &profiles), (false, false), "profile now Off");
+
+        profiles.write().unwrap().clear();
+        assert_eq!(live_thumbwheel_reporting(&config, &cell, &profiles), (true, false), "profile removed: global Volume");
+    }
+
+    /// Same bytes as `profiles::apply_hardware_profile` for a profile mode,
+    /// and the global state otherwise: hardware invert only for native
+    /// Scroll, Volume/Zoom invert in software (issue #127).
+    #[test]
+    fn live_wheel_bytes_keep_the_issue_127_invert_contract() {
+        use juhradiald::config::ThumbwheelMode::{Off, Scroll, Volume, Zoom};
+        let (config, cell, profiles) = wheel_state(Scroll, true, None);
+        assert_eq!(live_thumbwheel_reporting(&config, &cell, &profiles), (false, true), "global Scroll keeps hardware invert");
+
+        let (config, cell, profiles) = wheel_state(Volume, true, Some("gimp"));
+        profiles.write().unwrap().insert("gimp".into(), wheel_profile(Scroll));
+        assert_eq!(live_thumbwheel_reporting(&config, &cell, &profiles), (false, true), "profile Scroll: native, global invert");
+
+        for invert in [false, true] {
+            for mode in [Off, Volume, Scroll, Zoom] {
+                let (config, cell, profiles) = wheel_state(Off, invert, Some("app"));
+                profiles.write().unwrap().insert("app".into(), wheel_profile(mode));
+                let expected = (matches!(mode, Volume | Zoom), invert && mode == Scroll);
+                assert_eq!(live_thumbwheel_reporting(&config, &cell, &profiles), expected, "{mode:?} invert={invert}");
+            }
+        }
+    }
+
+    #[test]
     fn listener_is_stale_on_a_different_node() {
         let listener_path = Path::new("/dev/hidraw3");
         assert!(listener_is_stale(listener_path, 1, Some(Path::new("/dev/hidraw5")), 1));
@@ -3740,5 +3874,43 @@ mod tests {
         // mismatch against a currently-connected manager is.
         let listener_path = Path::new("/dev/hidraw3");
         assert!(!listener_is_stale(listener_path, 1, None, 1));
+    }
+
+    #[test]
+    fn troubleshooting_switches_need_exactly_one() {
+        assert!(switch_enabled(Some("1")));
+        assert!(switch_enabled(Some(" 1\n")));
+        assert!(!switch_enabled(None));
+        assert!(!switch_enabled(Some("")));
+        assert!(!switch_enabled(Some("0")));
+        assert!(!switch_enabled(Some("true")));
+    }
+
+    /// While the battery poll holds the HID++ mutex, the hidraw loop's reads
+    /// wait on the blocking pool and the runtime keeps running (issue #210).
+    /// A current-thread runtime makes a parked worker visible: the ticker
+    /// could not finish before the read if the read blocked the thread.
+    #[tokio::test]
+    async fn read_manager_waits_off_the_runtime() {
+        let manager = juhradiald::new_shared_haptic_manager(&Default::default());
+        let held = manager.clone();
+        let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+        let holder = std::thread::spawn(move || {
+            let _guard = held.lock().unwrap();
+            locked_tx.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(200));
+        });
+        locked_rx.recv().unwrap();
+
+        let ticker = tokio::spawn(async {
+            sleep(Duration::from_millis(20)).await;
+            Instant::now()
+        });
+        let read = read_manager(&manager, |m| m.connection_generation()).await;
+        let read_done = Instant::now();
+
+        assert!(read.is_some());
+        assert!(ticker.await.unwrap() < read_done);
+        holder.join().unwrap();
     }
 }
