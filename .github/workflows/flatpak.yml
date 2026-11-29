@@ -11,6 +11,9 @@ on:
       - 'packaging/org.juhlabs.JuhRadialMX.yaml'
       - 'packaging/cargo-sources.json'
       - 'packaging/flatpak/**'
+      - 'packaging/flatpak-*.py'
+      - 'packaging/python-sources.json'
+      - 'packaging/desktop-tools.json'
       - 'packaging/udev/**'
       - 'daemon/Cargo.lock'
       - '.github/workflows/flatpak.yml'
@@ -19,6 +22,9 @@ on:
       - 'packaging/org.juhlabs.JuhRadialMX.yaml'
       - 'packaging/cargo-sources.json'
       - 'packaging/flatpak/**'
+      - 'packaging/flatpak-*.py'
+      - 'packaging/python-sources.json'
+      - 'packaging/desktop-tools.json'
       - 'packaging/udev/**'
       - 'daemon/Cargo.lock'
       - '.github/workflows/flatpak.yml'
@@ -47,7 +53,8 @@ jobs:
 
       - name: Shell checks
         run: |
-          shellcheck packaging/flatpak/juhradial-mx.sh packaging/flatpak/host-setup.sh
+          shellcheck packaging/flatpak/host-setup.sh
+          python3 -m py_compile packaging/flatpak-launcher.py packaging/flatpak-command.py
           sh -n packaging/flatpak/host-setup.sh
           packaging/flatpak/host-setup.sh --dry-run
 
@@ -81,6 +88,12 @@ jobs:
           import PyQt6.QtCore, PyQt6.QtGui, PyQt6.QtSvg, PyQt6.QtDBus, PyQt6.QtQml, PyQt6.QtQuick, PyQt6.QtWidgets
           from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
           print(\"PyQt6 and cryptography import\")"'
+          echo "--- portal helpers, Flow dependencies, bundled tools"
+          run 'cd /app/share/juhradial && python3 -c "
+          from gi.repository import Gio, GLib
+          import requests, zeroconf
+          import portal_open_folder, config_paths
+          print(\"gi, requests, zeroconf, portal helpers import\")"; which playerctl wl-copy xdotool ydotool'
           echo "--- Settings app Qt report"
           run 'cd /app/share/juhradial/settings-qt && QT_QPA_PLATFORM=offscreen python3 bridge/compat.py'
           echo "--- host setup script finds its rules (dry run from the installed copy)"

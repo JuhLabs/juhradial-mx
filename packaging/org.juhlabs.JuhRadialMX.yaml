@@ -6,9 +6,13 @@
 #       --install build packaging/org.juhlabs.JuhRadialMX.yaml
 #
 # What runs: the Rust daemon, the PyQt6 overlay (the radial menu) and the Qt
-# Settings app. The GTK Settings fallback and the niri layer-shell host need
-# PyGObject, GTK 4 and libadwaita, which the KDE runtime does not ship, so they
-# are not bundled.
+# Settings app, supervised by packaging/flatpak-launcher.py. The GTK Settings
+# fallback and the niri layer-shell host need GTK 4 and libadwaita, which the
+# KDE runtime does not ship, so they are not bundled.
+#
+# The desktop-integration side (portals instead of host commands, the Background
+# portal, XDG config paths, the supervisor) is zany130's work from
+# https://github.com/zany130/juhradial-mx/tree/flatpak
 
 app-id: org.juhlabs.JuhRadialMX
 runtime: org.kde.Platform
@@ -29,8 +33,12 @@ finish-args:
   # Radial menu overlay and Settings window
   - --share=ipc
   - --socket=wayland
-  - --socket=fallback-x11
+  # x11, not fallback-x11: the overlay positions itself through XWayland, and
+  # fallback-x11 does not expose the X socket when Wayland is available.
+  - --socket=x11
   - --device=dri
+  # Logitech Flow finds and talks to its peers on the LAN.
+  - --share=network
 
   # The daemon talks HID++ to the mouse over /dev/hidraw* and reads
   # /dev/input/event*, and ydotool injects shortcuts through /dev/uinput.
@@ -51,10 +59,13 @@ finish-args:
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.freedesktop.UPower
   - --talk-name=org.kde.StatusNotifierWatcher
-
-  # KWin reads the script file the daemon writes, so the daemon's temp
-  # directory has to be a path both sides see (the launcher sets TMPDIR).
-  - --filesystem=xdg-run/juhradial-tmp:create
+  # Lock-screen action and media controls (playerctl).
+  - --talk-name=org.freedesktop.ScreenSaver
+  - --talk-name=org.mpris.MediaPlayer2.*
+  # No filesystem access, no flatpak-spawn and no org.freedesktop.Flatpak: file
+  # and screenshot actions go through the portals. KWin reads the script file
+  # the daemon writes from $XDG_RUNTIME_DIR/app/<id>, which Flatpak already
+  # shares with the host (the launcher sets TMPDIR there).
 
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
@@ -62,6 +73,13 @@ build-options:
     CARGO_HOME: /run/build/juhradiald/cargo
 
 modules:
+  # Python pieces the KDE runtime and the BaseApp lack: PyGObject and pycairo
+  # (the portal helpers use Gio), and requests/zeroconf for Flow. Pinned hashes.
+  - python-sources.json
+
+  # wl-clipboard, playerctl, xdotool (from the zany130 branch)
+  - desktop-tools.json
+
   # ydotool: keyboard shortcut and thumb-wheel injection through /dev/uinput.
   - name: ydotool
     buildsystem: cmake-ninja
@@ -141,14 +159,18 @@ modules:
       - install -Dm644 -t /app/share/juhradial/settings-qt settings-qt/main.py settings-qt/VERSION
       - cp -r settings-qt/bridge settings-qt/qml settings-qt/assets /app/share/juhradial/settings-qt/
       - cp -r settings-qt/assets/wheels /app/share/juhradial/assets/
+      - test -f /app/share/juhradial/config_paths.py
       - find /app/share/juhradial -type d -name __pycache__ -prune -exec rm -rf {} +
 
       # Host setup: the udev rules and the script that installs them
       - install -Dm644 -t /app/share/juhradial/udev packaging/udev/*.rules
       - install -Dm755 packaging/flatpak/host-setup.sh /app/share/juhradial/host-setup.sh
 
-      # Launcher
-      - install -Dm755 packaging/flatpak/juhradial-mx.sh /app/bin/juhradial-mx
+      # Supervisor (daemon, overlay, Settings, private ydotoold) and the helper
+      # that maps overlay commands to portals instead of host programs
+      - install -Dm755 packaging/flatpak-launcher.py /app/bin/juhradial-mx
+      - install -Dm755 packaging/flatpak-command.py /app/bin/juhradial-run-command
+      - ln -s juhradial-mx /app/bin/juhradial-settings
 
       # Desktop integration
       - install -Dm644 assets/juhradial-mx.svg /app/share/icons/hicolor/scalable/apps/org.juhlabs.JuhRadialMX.svg

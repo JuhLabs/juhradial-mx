@@ -1,34 +1,54 @@
 # Flatpak
 
-`packaging/org.juhlabs.JuhRadialMX.yaml` builds JuhRadial MX as a Flatpak from this source tree. It is meant for [Flatpark](https://flatpark.org/) or a repository hosted by the project, not for Flathub.
+`packaging/org.juhlabs.JuhRadialMX.yaml` builds JuhRadial MX as a Flatpak from this source tree. It is meant for [Flatpark](https://flatpark.org/) or a repository hosted by the project, not for Flathub (see the last section).
 
 The Flatpak ships the application. It cannot grant itself access to the mouse, so there is a one-time host step (below).
+
+## Credits
+
+The desktop-integration side is [zany130](https://github.com/zany130)'s work from [zany130/juhradial-mx@flatpak](https://github.com/zany130/juhradial-mx/tree/flatpak), kept with its original commits: the portal helpers for the file manager and screenshots, the `juhradial-run-command` mapping, login startup through the Background portal, the Python supervisor, the XDG config paths, the bundled `wl-clipboard`/`playerctl`/`xdotool`, and the tests under `tests/test_flatpak_*.py`. The build setup (KDE 6.11 and the PyQt BaseApp, aarch64, the CI workflow, the host setup script, the permission notes) was added on top.
 
 ## What the Flatpak can and cannot do
 
 | | |
 |---|---|
-| Bundled | the daemon (`juhradiald`), the Qt overlay (the radial menu), the Qt Settings app, `ydotool` and `ydotoold`, PyQt6, `cryptography` |
-| Not bundled | the GTK Settings fallback and the niri layer-shell host (both need PyGObject, GTK 4 and libadwaita, which the KDE runtime does not ship), `playerctl`, `xdotool` and other host tools the daemon calls |
+| Bundled | the daemon (`juhradiald`), the Qt overlay (the radial menu), the Qt Settings app, a private `ydotoold`, `wl-clipboard`, `playerctl`, `xdotool`, PyQt6 (from the BaseApp), `cryptography`, `requests` and `zeroconf` (Flow) |
+| Not bundled | the GTK Settings fallback and the niri layer-shell host (both need GTK 4 and libadwaita, which the KDE runtime does not ship) |
 | Cannot do from inside the sandbox | install udev rules, load the `uinput` module, add you to a group |
 | Needs the host | udev rules for `/dev/hidraw*` and `/dev/uinput` (`host-setup.sh`), a Wayland or X11 session |
-| Not covered | login autostart (the native install writes an XDG autostart entry; a Flatpak needs the Background portal), the systemd user unit |
+| Not covered | the systemd user unit, the Hyprland window rules and the GNOME extension that `install.sh` handles |
 
 `QtQuick.VectorImage` is missing from the PyQt6 base app's Qt; the Settings app has a stand-in for it (spot illustrations only).
 
-Behaviour that depends on the host compositor is unchanged: KWin scripting, GNOME's cursor helper and Hyprland window rules all live on the host. The Hyprland rules and the GNOME extension that `install.sh` installs are not part of the Flatpak.
+Behaviour that depends on the host compositor is unchanged: KWin scripting, GNOME's cursor helper and Hyprland window rules all live on the host.
+
+### Desktop actions without leaving the sandbox
+
+There is no `flatpak-spawn` and no `org.freedesktop.Flatpak` permission, so nothing runs on the host.
+
+- Screenshots use the Screenshot portal. "Files" opens a directory chooser and hands the chosen directory to the OpenURI portal, so no home or filesystem access is granted.
+- Login startup uses the Background portal; only the portal's confirmed answer changes the switch. It is off by default in the Flatpak.
+- Volume actions send media keys through the bundled `ydotool`, lock uses the `org.freedesktop.ScreenSaver` D-Bus call, media controls use the bundled `playerctl`.
+- Custom commands run inside the sandbox. Host programs (for example `hyprctl`, a calculator or an editor) are not reachable; the preset actions for them show a notification that says so. Commands saved by an earlier setup need to be reassigned.
+- The supervisor (`juhradial-mx`) accepts `--background`, `--restart-daemon`, `--restart-overlay` and `--quit`, talks to its running instance over a private socket, and refuses to start when a native JuhRadial installation owns the D-Bus name. `status`, `doctor`, `dpi`, `host`, `keypad-page` and `reload` go to `settings-qt/bridge/ctl.py`.
 
 ## Sandbox permissions
 
 | Permission | Why |
 |---|---|
-| `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, `--device=dri` | overlay and Settings windows |
-| `--device=all` | `/dev/hidraw*` (HID++), `/dev/input/event*`, `/dev/uinput` (ydotool). Flatpak has no narrower device permission that includes hidraw. The nodes become visible; the host's udev permissions still decide whether they can be opened |
+| `--socket=wayland`, `--share=ipc`, `--device=dri` | overlay and Settings windows |
+| `--socket=x11` | the overlay positions itself through XWayland. `--socket=fallback-x11` would not expose the X socket when Wayland is available, so the overlay would lose positioning. The Settings window runs natively on Wayland |
+| `--device=all` | `/dev/hidraw*` (HID++), `/dev/input/event*`, `/dev/uinput` (ydotool). `--device=input` (newer Flatpak) only covers `/dev/input` and uinput, not hidraw, and there is no narrower hidraw permission, so the daemon cannot see the mouse without this. It only makes the nodes visible; the host's udev permissions still decide whether they can be opened |
+| `--share=network` | Logitech Flow finds peers on the LAN and pairs with them over HTTP |
 | `--own-name=org.kde.juhradialmx`, `--own-name=org.kde.juhradialmx.*` | the daemon's D-Bus name |
 | `--talk-name=org.kde.KWin`, `org.kde.kglobalaccel`, `org.kde.plasmashell`, `org.freedesktop.Notifications`, `org.freedesktop.UPower`, `org.kde.StatusNotifierWatcher` | cursor position and window tracking through KWin scripts, global shortcuts, notifications, battery, tray |
-| `--filesystem=xdg-run/juhradial-tmp:create` | KWin reads the script file the daemon writes; the launcher points `TMPDIR` here so the host can see it |
+| `--talk-name=org.freedesktop.ScreenSaver`, `--talk-name=org.mpris.MediaPlayer2.*` | the lock action and media controls |
 
-The config lives in the sandbox (`~/.var/app/org.juhlabs.JuhRadialMX/config/juhradial`), not in `~/.config/juhradial`.
+Not requested: any `--filesystem`, `--socket=session-bus`, `--talk-name=org.freedesktop.Flatpak`, `flatpak-spawn`. KWin reads the script file the daemon writes from `$XDG_RUNTIME_DIR/app/org.juhlabs.JuhRadialMX`, which Flatpak already shares with the host at the same path; the supervisor points `TMPDIR` there.
+
+KWin scripting, X11 and `--device=all` are powerful permissions. This is not a strong isolation boundary, only a packaging one.
+
+The config lives in the sandbox (`~/.var/app/org.juhlabs.JuhRadialMX/config/juhradial`), not in `~/.config/juhradial`; the overlay, Settings and Flow all use the same XDG paths (`overlay/config_paths.py`).
 
 ## One-time host setup
 
@@ -52,7 +72,19 @@ flatpak run org.juhlabs.JuhRadialMX --background    # services only
 flatpak run org.juhlabs.JuhRadialMX doctor          # status check
 ```
 
-`.github/workflows/flatpak.yml` does the build on every change to the manifest and runs smoke tests in the sandbox (the binaries start, the Python modules import, the Settings Qt report runs, the host script finds its rules, the daemon claims its D-Bus name and `juhradial-mx status` answers). It has no mouse, no uinput permission and no desktop session, so the overlay is not exercised there.
+`.github/workflows/flatpak.yml` builds on every change to the manifest and runs smoke tests in the sandbox (the binaries start, the Python modules and the portal helpers import, the Settings Qt report runs, the host script finds its rules, the supervisor starts the daemon). It has no mouse, no uinput permission and no desktop session, so the overlay is not exercised there.
+
+The portal and supervisor tests run on a private D-Bus session and need `JUH_TEST_PRIVATE_BUS=1` so they never talk to your desktop portal:
+
+```bash
+dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 tests/test_flatpak_background.py
+dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 tests/test_flatpak_file_portals.py
+dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 tests/test_flatpak_desktop_bus.py
+dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 tests/test_flatpak_lifecycle.py
+python3 tests/test_flatpak_commands.py
+python3 tests/test_flow_xdg.py
+python3 tests/test_overlay_config_paths.py
+```
 
 ### Updating the Rust crates
 
@@ -65,4 +97,14 @@ python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py daemon/Cargo.lock
 
 ### Building a release
 
-The manifest builds the checkout it sits in (`type: dir`). A package repository can point the two `dir` sources at a release tag with `type: git` and `tag:`/`commit:` instead.
+The manifest builds the checkout it sits in (`type: dir`). A package repository can point the `dir` sources at a release tag with `type: git` and `tag:`/`commit:` instead.
+
+## Testing status
+
+- CI builds the Flatpak and smoke-tests the sandbox (see above), on x86_64.
+- zany130 tested the daemon, the overlay and the KWin integration on Bazzite (KDE Plasma, Wayland) with `--socket=x11`, with an MX Master 2S and an MX 4, on their earlier KDE 6.10 build.
+- Not tested: this exact merged build on real hardware or a real desktop, `host-setup.sh` outside `--dry-run`, aarch64 (in the manifest, not built), real Flow pairing between two computers, login autostart across a logout, the real screenshot and folder dialogs.
+
+## Flathub
+
+This is not a Flathub submission. The Flathub requirements prohibit AI-assisted manifests, and zany130's branch notes that its manifest was AI-assisted, so it is not eligible as it stands. Domain ownership, binary dependency policy (the Python wheels), permissions and desktop-specific functionality would also need review first.
