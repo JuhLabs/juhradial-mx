@@ -516,58 +516,23 @@ ICON_NAME_MAP = {
 # CONFIG LOADING
 # =============================================================================
 
-# Interactive screenshot via org.freedesktop.portal.Screenshot. Desktop-agnostic
-# and the only reliable path on GNOME 42+, where the private Shell screenshot API
-# is not exposed to third-party callers. The portal Screenshot call is async: it
-# returns a Request handle and the result arrives on that Request's Response
-# signal, and xdg-desktop-portal cancels the pending Request the moment the
-# caller's bus connection drops. A one-shot `gdbus call` therefore dismisses the
-# interactive picker as soon as gdbus exits, so route through portal_screenshot.py,
-# which holds its bus connection open on a GLib main loop until Response arrives.
-# Stored as an exec string so the overlay's existing shlex.split + Popen dispatch
-# runs it unchanged; the helper path is resolved next to this module so it works
-# from both a dev checkout and /usr/share/juhradial.
-_PORTAL_SCREENSHOT_CMD = (
-    "python3 " + os.path.join(os.path.dirname(__file__), "portal_screenshot.py")
-)
-
-
+# Only unadorned built-in commands are adapted. Arguments, absolute paths and
+# custom scripts belong to the user and must keep their original semantics.
 def resolve_screenshot_command(configured_cmd: str) -> str:
-    """Return a screenshot exec command suited to the current desktop.
-
-    KDE keeps its configured command (spectacle). Elsewhere a command whose
-    binary is not installed is replaced, and spectacle is additionally replaced
-    on Wayland sessions (it can capture there only through KDE's own portal
-    backend, so an installed spectacle still works on X11 and is kept there):
-    COSMIC keeps cosmic-screenshot; every other portal desktop (GNOME included)
-    uses the freedesktop Screenshot portal via portal_screenshot.py, with
-    flameshot as a last resort. Any other configured command whose binary
-    exists is left untouched so a user's own choice is preserved.
-    """
-    import importlib.util
+    """Prefer the Screenshot portal for built-ins, retaining native fallbacks."""
+    import shlex
     import shutil
+    import sys
 
-    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
-    if "kde" in desktop or "plasma" in desktop:
+    defaults = {"spectacle", "gnome-screenshot --interactive", "cosmic-screenshot", "flameshot gui"}
+    if configured_cmd.strip() not in defaults:
         return configured_cmd
-
-    wayland = os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland"
-    parts = configured_cmd.split()
-    base = parts[0] if parts else ""
-    mismatched = (base == "spectacle" and wayland) or (
-        base and shutil.which(base) is None
-    )
-    if not mismatched:
-        return configured_cmd
-
-    if "cosmic" in desktop and shutil.which("cosmic-screenshot"):
-        return "cosmic-screenshot"
-    # The helper needs PyGObject, not gdbus; gate on what it actually imports.
-    if importlib.util.find_spec("gi") is not None:
-        return _PORTAL_SCREENSHOT_CMD
-    if shutil.which("flameshot"):
-        return "flameshot gui"
-    return configured_cmd
+    candidates = [configured_cmd, "spectacle", "gnome-screenshot --interactive",
+                  "cosmic-screenshot", "flameshot gui"]
+    fallback = next((shlex.split(cmd) for cmd in candidates
+                     if shutil.which(shlex.split(cmd)[0])), [])
+    helper = os.path.join(os.path.dirname(__file__), "portal_screenshot.py")
+    return shlex.join([sys.executable, helper] + (["--fallback", *fallback] if fallback else []))
 
 
 # The app whose profile is active (ActiveProfileChanged); its own slices,
