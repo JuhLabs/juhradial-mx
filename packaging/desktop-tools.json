@@ -1,0 +1,85 @@
+{
+  "name": "desktop-tools",
+  "buildsystem": "simple",
+  "build-commands": [],
+  "modules": [
+    {
+      "name": "ydotool",
+      "buildsystem": "simple",
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://codeload.github.com/ReimuNotMoe/ydotool/tar.gz/refs/tags/v1.0.4",
+          "sha256": "ba075a43aa6ead51940e892ecffa4d0b8b40c241e4e2bc4bd9bd26b61fde23bd",
+          "archive-type": "tar-gzip"
+        }
+      ],
+      "build-commands": [
+        "cc -O2 -o ydotoold Daemon/ydotoold.c",
+        "cc -O2 -o ydotool Client/ydotool.c Client/tool_click.c Client/tool_mousemove.c Client/tool_type.c Client/tool_key.c",
+        "install -Dm755 ydotool /app/bin/ydotool",
+        "install -Dm755 ydotoold /app/bin/ydotoold"
+      ],
+      "post-install": [
+        "install -Dm644 /run/build/ydotool/LICENSE /app/share/licenses/org.juhlabs.JuhRadialMX/ydotool/LICENSE"
+      ]
+    },
+    {
+      "name": "wl-clipboard",
+      "buildsystem": "meson",
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://codeload.github.com/bugaevc/wl-clipboard/tar.gz/refs/tags/v2.2.1",
+          "sha256": "6eb8081207fb5581d1d82c4bcd9587205a31a3d47bea3ebeb7f41aa1143783eb",
+          "archive-type": "tar-gzip"
+        }
+      ],
+      "config-opts": [
+        "-Dfishcompletiondir=no",
+        "-Dzshcompletiondir=no"
+      ],
+      "post-install": [
+        "install -Dm644 /run/build/wl-clipboard/COPYING /app/share/licenses/org.juhlabs.JuhRadialMX/wl-clipboard/COPYING"
+      ]
+    },
+    {
+      "name": "playerctl",
+      "buildsystem": "meson",
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://codeload.github.com/altdesktop/playerctl/tar.gz/refs/tags/v2.4.1",
+          "sha256": "75957ad5071956f563542c7557af16a57e40b4a7f66bc9b6373d022ec5eef548",
+          "archive-type": "tar-gzip"
+        }
+      ],
+      "config-opts": [
+        "-Dgtk-doc=false",
+        "-Dintrospection=false"
+      ],
+      "post-install": [
+        "install -Dm644 /run/build/playerctl/COPYING /app/share/licenses/org.juhlabs.JuhRadialMX/playerctl/COPYING"
+      ]
+    },
+    {
+      "name": "xdotool",
+      "buildsystem": "simple",
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://codeload.github.com/jordansissel/xdotool/tar.gz/refs/tags/v3.20211022.1",
+          "sha256": "82b15a944a5e82fee15e0f6116bd9f642bc3d0bb6989fc0ca5ad9dfe35de0847",
+          "archive-type": "tar-gzip"
+        }
+      ],
+      "build-commands": [
+        "make -j4 WITHOUT_RPATH_FIX=1",
+        "make PREFIX=/app WITHOUT_RPATH_FIX=1 install"
+      ],
+      "post-install": [
+        "install -Dm644 /run/build/xdotool/COPYRIGHT /app/share/licenses/org.juhlabs.JuhRadialMX/xdotool/COPYRIGHT"
+      ]
+    }
+  ]
+}

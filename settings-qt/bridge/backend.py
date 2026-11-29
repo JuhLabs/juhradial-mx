@@ -4950,6 +4950,10 @@ class Backend(QObject):
     def isKde(self):
         return "kde" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
 
+    @pyqtProperty(bool, constant=True)
+    def isFlatpak(self):
+        return bool(os.environ.get("FLATPAK_ID"))
+
     # ---- installed applications ("Pick application" for slices and links) ----
     @staticmethod
     def _command_for_exec(exec_line):
@@ -4963,6 +4967,9 @@ class Backend(QObject):
         """Installed applications as the desktop menu lists them (Gio), without
         hidden entries and without Terminal=true ones, which open no window
         when launched from a slice. Sorted by name."""
+        if os.environ.get("FLATPAK_ID"):
+            self.toast.emit(_("Host application picking is unavailable in this restricted Flatpak. Use a shortcut or open a link instead."))
+            return []
         try:
             from gi.repository import Gio
         except Exception:

@@ -10,6 +10,8 @@ finish-args:
 - --env=QT_PLUGIN_PATH=/app/lib/plugins:/usr/lib/plugins
 - --env=QML2_IMPORT_PATH=/app/lib/qml:/usr/lib/qml
 - --share=ipc
+# Flow discovers and connects to peers on the LAN.
+- --share=network
 - --socket=wayland
 - --socket=x11
 - --device=all
@@ -26,6 +28,7 @@ build-options:
   env: {}
 modules:
 - python-sources.json
+- desktop-tools.json
 - name: juhradiald
   buildsystem: simple
   build-options:
@@ -55,6 +58,8 @@ modules:
   - mkdir -p /app/share/juhradial
   - install -Dm644 overlay/*.py /app/share/juhradial/
   - cp -r overlay/flow overlay/locales /app/share/juhradial/
+  - test -f /app/share/juhradial/config_paths.py
+  - test -f /app/share/juhradial/i18n.py
   - mkdir -p /app/share/juhradial/assets
   - cp -r assets/* /app/share/juhradial/assets/
   - install -Dm644 assets/juhradial-mx.svg /app/share/icons/hicolor/scalable/apps/org.juhlabs.JuhRadialMX.svg
@@ -64,6 +69,7 @@ modules:
   - cp settings-qt/main.py settings-qt/VERSION /app/share/juhradial/settings-qt/
   - cp -r settings-qt/bridge settings-qt/qml /app/share/juhradial/settings-qt/
   - install -Dm755 packaging/flatpak-launcher.py /app/bin/juhradial-mx
+  - install -Dm755 packaging/flatpak-command.py /app/bin/juhradial-run-command
   - ln -s juhradial-mx /app/bin/juhradial-settings
   - install -Dm644 packaging/juhradial-mx.desktop /app/share/applications/org.juhlabs.JuhRadialMX.desktop
   - sed -i 's|Exec=.*|Exec=juhradial-mx|g' /app/share/applications/org.juhlabs.JuhRadialMX.desktop

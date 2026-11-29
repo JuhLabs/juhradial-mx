@@ -9,12 +9,15 @@ import subprocess
 import sys
 import time
 
-BASE = Path('/app/share/juhradial')
+APP_ROOT = Path('/app')
+BASE = APP_ROOT / 'share/juhradial'
 runtime = Path(os.environ['XDG_RUNTIME_DIR']) / 'app' / os.environ['FLATPAK_ID']
 runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
 # KWin needs a host-visible script path; the app runtime is already shared.
 os.environ['TMPDIR'] = str(runtime)
 settings = [sys.executable, str(BASE / 'settings-qt/main.py')]
+if len(sys.argv) > 1 and sys.argv[1] == '--python':
+    os.execv(sys.executable, [sys.executable] + sys.argv[2:])
 control_path = runtime / 'supervisor.sock'
 lock = (runtime / 'supervisor.lock').open('w')
 try:
@@ -77,8 +80,22 @@ def terminate(child):
             child.kill()
             child.wait()
 
+# Private input helper: no host ydotool service or shared host socket required.
+input_helper = None
+if os.environ.get('FLATPAK_ID'):
+    input_socket = runtime / 'ydotool.sock'
+    os.environ['YDOTOOL_SOCKET'] = str(input_socket)
+    input_socket.unlink(missing_ok=True)
+    input_helper = launch([str(APP_ROOT / 'bin/ydotoold'),
+                           '--socket-path=' + str(input_socket), '--socket-perm=0600'])
+    deadline = time.monotonic() + 3
+    while not input_socket.exists() and input_helper.poll() is None and time.monotonic() < deadline:
+        time.sleep(.05)
+    if not input_socket.exists():
+        print('Bundled input helper unavailable; check /dev/uinput access. Shortcuts may fail.', flush=True)
+
 config = Path(os.environ['XDG_CONFIG_HOME']) / 'juhradial/config.json'
-daemon_command = ['/app/bin/juhradiald', '--config', str(config)]
+daemon_command = [str(APP_ROOT / 'bin/juhradiald'), '--config', str(config)]
 overlay_command = [sys.executable, str(BASE / 'juhradial-overlay.py')]
 daemon = launch(daemon_command)
 overlay = launch(overlay_command)
@@ -123,6 +140,8 @@ finally:
         terminate(child)
     control.close()
     control_path.unlink(missing_ok=True)
+    if os.environ.get('FLATPAK_ID'):
+        input_socket.unlink(missing_ok=True)
     # These transient scripts were loaded by our daemon, not installed on disk.
     for plugin in ('juhradialmx-active-window', 'juhradialmx-cursor-screen'):
         subprocess.run(['dbus-send', '--session', '--print-reply', '--dest=org.kde.KWin',
