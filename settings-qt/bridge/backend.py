@@ -32,16 +32,19 @@ from PyQt6.QtCore import (
 
 from PyQt6.QtCore import QMetaType, QSize
 
-from bridge.i18n import _
+from bridge.i18n import _, xdg_home
 
 
 def _xdg_icon_file(name, roots=None):
     """An application icon file by name outside the Qt theme: the largest
     hicolor PNG, a scalable SVG, or /usr/share/pixmaps."""
-    home = pathlib.Path.home()
-    roots = roots or [home / ".local/share/icons/hicolor", home / ".local/share/flatpak/exports/share/icons/hicolor",
-                      pathlib.Path("/var/lib/flatpak/exports/share/icons/hicolor"),
-                      pathlib.Path("/usr/share/icons/hicolor"), pathlib.Path("/usr/share/pixmaps")]
+    if roots is None:
+        bases = [xdg_home("XDG_DATA_HOME", ".local/share")]
+        bases.extend(pathlib.Path(value) for value in
+                     (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+                     if value and pathlib.Path(value).is_absolute())
+        roots = [directory for base in bases
+                 for directory in (base / "icons/hicolor", base / "pixmaps")]
     for root in roots:
         if root.name == "pixmaps":
             for ext in (".png", ".svg", ".xpm"):
@@ -61,7 +64,7 @@ def _xdg_icon_file(name, roots=None):
 def QDesktopServicesOpen(url):
     """Open a URL or file in the user's default app."""
     from PyQt6.QtGui import QDesktopServices
-    QDesktopServices.openUrl(QUrl(url))
+    return QDesktopServices.openUrl(QUrl(url))
 from PyQt6.QtGui import QIcon
 
 try:
@@ -72,8 +75,7 @@ try:
 except Exception:  # pragma: no cover - QtDBus should be present
     _HAVE_DBUS = False
 
-_XDG_CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME",
-                                          str(pathlib.Path.home() / ".config")))
+_XDG_CONFIG = xdg_home("XDG_CONFIG_HOME", ".config")
 CONFIG_DIR = _XDG_CONFIG / "juhradial"
 CONFIG = CONFIG_DIR / "config.json"
 PROFILES = CONFIG_DIR / "profiles.json"
@@ -370,7 +372,7 @@ RING_PALETTES = [
 # (settings-qt's parent), then the /opt app dir, then a user-mode install.
 RADIAL_WHEEL_DIRS = [pathlib.Path(__file__).resolve().parents[2] / "assets" / "radial-wheels",
                      pathlib.Path("/opt/juhradial-mx/assets/radial-wheels"),
-                     pathlib.Path(os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local/share")
+                     xdg_home("XDG_DATA_HOME", ".local/share")
                      / "juhradial-mx" / "assets" / "radial-wheels"]
 
 
@@ -594,7 +596,7 @@ ICON_SCALE_MIN, ICON_SCALE_MAX = 0.6, 1.6
 REPO_URL = "https://github.com/JuhLabs/juhradial-mx"
 DOCS_URL = "https://juhlabs.github.io/juhradial-mx/"
 RELEASES_API = "https://api.github.com/repos/JuhLabs/juhradial-mx/releases/latest"
-UPDATE_CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", str(pathlib.Path.home() / ".cache"))) \
+UPDATE_CACHE = xdg_home("XDG_CACHE_HOME", ".cache") \
     / "juhradial" / "update.json"
 UPDATE_INTERVAL_S = 24 * 3600
 
@@ -5691,8 +5693,8 @@ class Backend(QObject):
     def openPluginsFolder(self):
         try:
             PLUGINS_DIR.mkdir(parents=True, exist_ok=True)
-            subprocess.Popen(["xdg-open", str(PLUGINS_DIR)],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if not QDesktopServicesOpen(QUrl.fromLocalFile(str(PLUGINS_DIR))):
+                raise OSError("No application could open this folder")
         except Exception as e:
             self.notify(_("Could not open the plugins folder: {error}").format(error=e), "danger")
 

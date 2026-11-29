@@ -8,6 +8,7 @@ SPDX-License-Identifier: GPL-3.0
 """
 
 import os
+from config_paths import CONFIG_FILE, PROFILES_FILE
 import subprocess
 
 from PyQt6.QtGui import QColor, QPixmap, QPainter
@@ -81,7 +82,7 @@ def _config_section(key, default=None):
     from pathlib import Path
 
     try:
-        cfg = json.loads((Path.home() / ".config" / "juhradial" / "config.json").read_text())
+        cfg = json.loads((CONFIG_FILE).read_text())
     except (OSError, ValueError):
         return default
     return cfg.get(key, default) if isinstance(cfg, dict) else default
@@ -93,7 +94,7 @@ def _config_radial_section():
     from pathlib import Path
 
     try:
-        cfg = json.loads((Path.home() / ".config" / "juhradial" / "config.json").read_text())
+        cfg = json.loads((CONFIG_FILE).read_text())
     except (OSError, ValueError):
         return {}
     radial = cfg.get("radial") if isinstance(cfg, dict) else None
@@ -581,7 +582,7 @@ def app_slices(app, profiles_path=None):
 
     if not app:
         return None
-    path = profiles_path or Path.home() / ".config" / "juhradial" / "profiles.json"
+    path = profiles_path or PROFILES_FILE
     try:
         with open(path, "r", encoding="utf-8") as f:
             hw = (json.load(f).get("hardware") or {}).get(app) or {}
@@ -599,7 +600,7 @@ def load_actions_from_config():
     global ACTION_IDS, ACTION_ICON_NAMES
     ACTION_IDS = list(DEFAULT_ACTION_IDS)
     ACTION_ICON_NAMES = list(DEFAULT_ACTION_ICON_NAMES)
-    config_path = Path.home() / ".config" / "juhradial" / "config.json"
+    config_path = CONFIG_FILE
 
     try:
         if config_path.exists():
@@ -969,7 +970,7 @@ def load_minimal_mode():
     import json
     from pathlib import Path
 
-    config_path = Path.home() / ".config" / "juhradial" / "config.json"
+    config_path = CONFIG_FILE
     try:
         if config_path.exists():
             with open(config_path, "r", encoding="utf-8") as f:

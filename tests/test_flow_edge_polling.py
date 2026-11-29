@@ -465,6 +465,7 @@ def test_retained_callback_dependency_graph_survives_stop_and_restart(
     config_path = config_dir / "config.json"
     config_path.write_text('{"flow": {"edge_trigger": true}}')
     monkeypatch.setenv("HOME", os.fspath(tmp_path))
+    monkeypatch.setattr(flow_module, "CONFIG_FILE", config_path)
 
     detector = ScreenEdgeDetector()
     monkeypatch.setattr(detector, "_reload_config", lambda: None)
@@ -959,6 +960,7 @@ def test_retained_production_owner_applies_disabled_edge_config_on_restart(
     config_path = config_dir / "config.json"
     config_path.write_text('{"flow": {"edge_trigger": true}}')
     monkeypatch.setenv("HOME", os.fspath(tmp_path))
+    monkeypatch.setattr(flow_module, "CONFIG_FILE", config_path)
 
     detector = ScreenEdgeDetector()
     monkeypatch.setattr(detector, "_reload_config", lambda: None)
