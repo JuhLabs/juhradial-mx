@@ -535,6 +535,35 @@ def resolve_screenshot_command(configured_cmd: str) -> str:
     return shlex.join([sys.executable, helper] + (["--fallback", *fallback] if fallback else []))
 
 
+def resolve_file_manager_command(configured_cmd: str) -> str:
+    """Adapt built-in Files presets; preserve explicit paths/arguments/scripts."""
+    import shlex
+    import sys
+    from pathlib import Path
+
+    defaults = {"dolphin", "nautilus", "cosmic-files", "xdg-open ~"}
+    if configured_cmd.strip() not in defaults:
+        return configured_cmd
+    helper = os.path.join(os.path.dirname(__file__), "portal_open_folder.py")
+    fallback = ([configured_cmd.strip(), str(Path.home())]
+                if configured_cmd.strip() != "xdg-open ~" else [])
+    return shlex.join([sys.executable, helper] +
+                      (["--fallback", *fallback] if fallback else []))
+
+
+def resolved_default_actions():
+    """Apply desktop integration even before a config file has been created."""
+    result = []
+    for action_id, action in zip(DEFAULT_ACTION_IDS, DEFAULT_ACTIONS):
+        label, kind, command, color, icon, submenu = action
+        if kind == "exec" and action_id == "files":
+            command = resolve_file_manager_command(command)
+        elif kind == "exec" and action_id == "screenshot":
+            command = resolve_screenshot_command(command)
+        result.append((label, kind, command, color, icon, submenu))
+    return result
+
+
 # The app whose profile is active (ActiveProfileChanged); its own slices,
 # when profiles.json gives it some, replace the global ring.
 ACTIVE_APP = ""
@@ -589,7 +618,7 @@ def load_actions_from_config():
 
             if not slices:
                 print("No radial_menu slices in config, using defaults")
-                return DEFAULT_ACTIONS
+                return resolved_default_actions()
 
             settings_constants._ = _
             settings_constants.refresh_translations(_)
@@ -605,6 +634,8 @@ def load_actions_from_config():
                 command = slice_data.get("command", "")
                 if action_id == "screenshot" and action_type == "exec":
                     command = resolve_screenshot_command(command)
+                elif action_id == "files" and action_type == "exec":
+                    command = resolve_file_manager_command(command)
                 color = slice_data.get("color", "teal")
                 gtk_icon = slice_data.get("icon", "application-x-executable-symbolic")
 
@@ -652,7 +683,7 @@ def load_actions_from_config():
     except Exception as e:
         print(f"Error loading actions from config: {e}")
 
-    return DEFAULT_ACTIONS
+    return resolved_default_actions()
 
 
 # =============================================================================
