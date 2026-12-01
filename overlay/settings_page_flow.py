@@ -22,6 +22,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Gtk, Gdk, GLib, Adw
 
+from config_paths import CONFIG_DIR
 from i18n import _
 from settings_config import config, disable_scroll_on_scale
 from settings_widgets import SettingRow
@@ -656,9 +657,7 @@ class FlowPage(FlowDiscoveryMixin, Gtk.ScrolledWindow):
         # First try the status file (written by the overlay's bridge)
         try:
             import json as _json
-            status_path = os.path.join(
-                os.path.expanduser("~"), ".config", "juhradial", "flow_status.json"
-            )
+            status_path = CONFIG_DIR / "flow_status.json"
             with open(status_path) as f:
                 status = _json.load(f)
             # Only trust status if updated within the last 10 seconds
@@ -776,7 +775,8 @@ class FlowPage(FlowDiscoveryMixin, Gtk.ScrolledWindow):
     def _approve_pending_peer(self, peer):
         """Trust the waiting computer's key: the same file the Qt settings app
         writes and the overlay's bridge re-reads (never import flow here)."""
-        path = os.path.join(os.path.expanduser("~"), ".config", "juhradial", "flow_trusted.json")
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        path = CONFIG_DIR / "flow_trusted.json"
         try:
             with open(path) as f:
                 data = json.load(f)

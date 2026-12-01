@@ -1,6 +1,8 @@
 """Desktop integration uses XDG search paths and default application handling."""
+import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -28,8 +30,27 @@ class DesktopBackendTest(unittest.TestCase):
 
     def test_invalid_qt_xdg_config_uses_existing_default(self):
         for value in ('', 'relative'):
-            with patch.dict(os.environ, XDG_CONFIG_HOME=value):
+            with patch.dict(os.environ, XDG_CONFIG_HOME=value, XDG_CACHE_HOME=value):
                 self.assertEqual(xdg_home('XDG_CONFIG_HOME', '.config'), Path.home() / '.config')
+                self.assertEqual(xdg_home('XDG_CACHE_HOME', '.cache'), Path.home() / '.cache')
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as home:
+            for value in ('', 'relative', home + '/custom'):
+                env = dict(os.environ, HOME=home, PYTHONPATH=str(root / 'settings-qt'))
+                env.pop('XDG_CONFIG_HOME', None)
+                env.pop('XDG_CACHE_HOME', None)
+                if value:
+                    env['XDG_CONFIG_HOME'] = value
+                    env['XDG_CACHE_HOME'] = value
+                out = subprocess.check_output([sys.executable, '-c',
+                    'import json; from bridge.theme import _XDG_CONFIG, _XDG_CACHE; '
+                    'print(json.dumps([str(_XDG_CONFIG), str(_XDG_CACHE)]))'],
+                    env=env, text=True)
+                config, cache = json.loads(out)
+                base_config = value if value and Path(value).is_absolute() else home + '/.config'
+                base_cache = value if value and Path(value).is_absolute() else home + '/.cache'
+                self.assertEqual(config, base_config)
+                self.assertEqual(cache, base_cache)
 
     def test_folder_open_is_encoded_and_failure_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
