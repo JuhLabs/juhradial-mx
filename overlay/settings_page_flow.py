@@ -788,7 +788,7 @@ class FlowPage(FlowDiscoveryMixin, Gtk.ScrolledWindow):
         denied.pop(fp, None)
         trusted[fp] = {"hostname": peer.get("hostname", ""), "platform": peer.get("platform", ""),
                        "at": int(time.time())}
-        tmp = path + ".tmp"
+        tmp = str(path) + ".tmp"
         with open(tmp, "w") as f:
             json.dump({"trusted": trusted, "denied": denied}, f, indent=2)
         os.chmod(tmp, 0o600)
