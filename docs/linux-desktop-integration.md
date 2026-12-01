@@ -156,8 +156,10 @@ A non-mutating `git merge-tree --write-tree HEAD origin/pr-215` preview found
 `settings-qt/bridge/backend.py` merges automatically in the preview, but still
 requires semantic review: retain this branch's XDG/cache/icon and folder URL
 handling together with #215's Background portal and restricted application UI.
-The screenshot helper changes are shared here; the Flatpak runner should keep
-using portal-only invocation without native fallback arguments.
+The screenshot helper changes are shared here. Flatpak must not turn the
+original screenshot command into that helper. The three new portal actions
+call it with `--output`, and native host tools stay native unless the user
+has separately allowed host execution.
 
 Preferred order: merge this PR into master first, then have #215's author
 rebase or merge updated master into their branch and resolve the overlaps above.
