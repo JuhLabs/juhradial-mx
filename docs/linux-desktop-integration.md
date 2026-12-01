@@ -29,21 +29,54 @@ locations before testing. This change does not silently move, overwrite or
 import keys/approvals from another configuration. Explicitly selected XDG roots
 remain isolated. Keep the GUI, overlay and daemon in the same environment.
 
-## Screenshots and file access
+## Screenshots
 
-The bare built-in screenshot commands use the
-[Screenshot portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html)
-first. The helper keeps its bus connection alive until a response, unsubscribes
-and cleans up its timer, and requests closure on timeout. It supports alternate
-request handles returned by older implementations.
+The original Screenshot action (`screenshot`) still launches the configured
+desktop tool. On KDE that default is `spectacle`. GNOME, COSMIC and generic
+defaults remain `gnome-screenshot --interactive`, `cosmic-screenshot` and
+`flameshot gui`. A saved custom command, including one with arguments or an
+absolute path, is left unchanged. Choosing Screenshot does not open the
+Screenshot portal, and existing button assignments, radial slices and
+application profiles do not need a migration.
 
-If PyGObject, the session bus or the portal interface is unavailable, an installed
-native screenshot tool is used. Cancellation, permission denial and capture
-failure are final: they do not open another tool or bypass the portal decision.
-A configured command with arguments (other than a recognized built-in), an
-absolute executable path or a custom script is preserved verbatim. A bare
-built-in's native tool remains its first fallback. No shell is used by the
-fallback runner.
+Three separate actions use
+[org.freedesktop.portal.Screenshot](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html).
+They are available in the radial menu, mouse-button, MX Keypad and action
+pickers. Their ids are `screenshot_portal_clipboard`, `screenshot_portal_save`
+and `screenshot_portal_both`. There is no global switch that turns every
+screenshot action into a portal action, and there is no portal stand-in for
+calculators, text editors or emoji pickers.
+
+All three actions call `overlay/portal_screenshot.py` once:
+
+- **Screenshot to Clipboard** shows the desktop's interactive capture UI and
+  copies the PNG to the clipboard as `image/png`.
+- **Save Screenshot** uses the same capture, then
+  [FileChooser.SaveFile](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html)
+  so the user can pick a destination. The suggested name looks like
+  `Screenshot_2026-12-01_13-45-00.png`. SaveFile selects the destination; the
+  helper writes the PNG, including document-portal URIs. It does not need a
+  host filesystem permission.
+- **Screenshot to Clipboard and Save** captures once, copies that image, then
+  opens SaveFile. Cancelling or failing the save leaves the clipboard image
+  in place.
+
+The helper holds its bus connection until Response, accepts an alternate
+request handle, and closes the request on timeout. Cancellation and permission
+denial stop there. The helper does not launch Spectacle or any other capture
+tool afterwards. The image is read from the portal URI before the helper
+returns, because that file does not have to stay on disk.
+
+Wayland clipboard data is only as durable as a process that still owns the
+selection. The helper hands the PNG to a detached holder and waits until that
+holder is ready, then exits. The holder prefers `wl-copy --type image/png`,
+which stays running until another copy replaces the selection, and otherwise
+keeps a GTK clipboard owner alive for the same reason. A one-shot copy that
+exits immediately is not used.
+
+Success and failure send a desktop notification. Cancelling the capture itself
+is silent. A cancelled save after a successful copy reports that the clipboard
+image was kept.
 
 The Qt settings file picker already uses `QtQuick.Dialogs.FileDialog`; keep that
 native/platform integration so supported desktop themes can supply portal-backed
@@ -80,7 +113,9 @@ into host paths. The Files preset asks for home; callers passing other paths
 must supply host-visible paths. A private `/tmp` directory or a document-portal
 path must not be assumed to refer to the same directory on the host.
 
-The service that owns FileManager1 handles the request. With multiple file
+Flatpak needs `--talk-name=org.freedesktop.FileManager1` before a sandbox can
+call this interface. The service that owns FileManager1 may be a different
+file manager from the user's configured default. With multiple file
 managers installed it is not guaranteed to match the `inode/directory` default;
 `xdg-open` is only used when FileManager1 is unavailable. Users who need a
 specific application can retain an explicit custom command with arguments.
@@ -134,8 +169,11 @@ manifest permissions, launchers and autostart remain in #215's scope.
 
 ## Scope and validation
 
-No manifests, installers, service units, native login startup, daemon Rust code,
-hardware handling or KWin positioning are changed by this PR.
+No manifests, installers, service units, native login startup, hardware
+handling or KWin positioning are changed by this PR. The daemon learns the
+three portal button actions and uses the same absolute-XDG rule for profile
+paths as it already uses for `config.json`. The original `screenshot` button
+still synthesizes the Print key.
 
 Validated on 2026-11-29 against upstream `b6fb174`:
 

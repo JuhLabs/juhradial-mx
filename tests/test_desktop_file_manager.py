@@ -31,7 +31,8 @@ class FileManagerTest(unittest.TestCase):
                     actions.CONFIG_FILE.write_text(json.dumps(config))
                 result = actions.load_actions_from_config()
                 self.assertIn('portal_open_folder.py', result[6][2])
-                self.assertIn('portal_screenshot.py', result[4][2])
+                self.assertEqual(result[4][2], 'spectacle')
+                self.assertNotIn('portal_screenshot.py', result[4][2])
             slices = [dict(action_id='files', type='exec', command='dolphin') for _ in range(8)]
             actions.CONFIG_FILE.write_text(json.dumps({'radial_menu': {'slices': slices}}))
             before = actions.CONFIG_FILE.read_bytes()

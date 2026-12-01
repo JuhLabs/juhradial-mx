@@ -518,21 +518,33 @@ ICON_NAME_MAP = {
 
 # Only unadorned built-in commands are adapted. Arguments, absolute paths and
 # custom scripts belong to the user and must keep their original semantics.
-def resolve_screenshot_command(configured_cmd: str) -> str:
-    """Prefer the Screenshot portal for built-ins, retaining native fallbacks."""
+# The original screenshot action is not adapted: Spectacle, Flameshot and the
+# other desktop tools stay native. Portal capture is a separate action.
+PORTAL_SCREENSHOT_MODES = {
+    "screenshot_portal_clipboard": "clipboard",
+    "screenshot_portal_save": "save",
+    "screenshot_portal_both": "both",
+}
+
+
+def portal_screenshot_invocation(mode: str) -> str:
     import shlex
-    import shutil
     import sys
 
-    defaults = {"spectacle", "gnome-screenshot --interactive", "cosmic-screenshot", "flameshot gui"}
-    if configured_cmd.strip() not in defaults:
+    helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "portal_screenshot.py")
+    return shlex.join([sys.executable, helper, "--output", mode])
+
+
+def resolve_portal_screenshot_command(action_id: str, configured_cmd: str) -> str:
+    """Resolve a portal screenshot action without rewriting custom commands."""
+    mode = PORTAL_SCREENSHOT_MODES.get(action_id or "")
+    if mode is None:
         return configured_cmd
-    candidates = [configured_cmd, "spectacle", "gnome-screenshot --interactive",
-                  "cosmic-screenshot", "flameshot gui"]
-    fallback = next((shlex.split(cmd) for cmd in candidates
-                     if shutil.which(shlex.split(cmd)[0])), [])
-    helper = os.path.join(os.path.dirname(__file__), "portal_screenshot.py")
-    return shlex.join([sys.executable, helper] + (["--fallback", *fallback] if fallback else []))
+    token = f"juhradial-portal-screenshot --output {mode}"
+    stripped = configured_cmd.strip()
+    if stripped in ("", token) or stripped.endswith(f"portal_screenshot.py --output {mode}"):
+        return portal_screenshot_invocation(mode)
+    return configured_cmd
 
 
 def resolve_file_manager_command(configured_cmd: str) -> str:
@@ -558,8 +570,8 @@ def resolved_default_actions():
         label, kind, command, color, icon, submenu = action
         if kind == "exec" and action_id == "files":
             command = resolve_file_manager_command(command)
-        elif kind == "exec" and action_id == "screenshot":
-            command = resolve_screenshot_command(command)
+        elif kind == "exec" and action_id in PORTAL_SCREENSHOT_MODES:
+            command = resolve_portal_screenshot_command(action_id, command)
         result.append((label, kind, command, color, icon, submenu))
     return result
 
@@ -632,10 +644,10 @@ def load_actions_from_config():
                 label = settings_constants.translate_radial_label(label, action_id)
                 action_type = slice_data.get("type", "exec")
                 command = slice_data.get("command", "")
-                if action_id == "screenshot" and action_type == "exec":
-                    command = resolve_screenshot_command(command)
-                elif action_id == "files" and action_type == "exec":
+                if action_id == "files" and action_type == "exec":
                     command = resolve_file_manager_command(command)
+                elif action_id in PORTAL_SCREENSHOT_MODES and action_type == "exec":
+                    command = resolve_portal_screenshot_command(action_id, command)
                 color = slice_data.get("color", "teal")
                 gtk_icon = slice_data.get("icon", "application-x-executable-symbolic")
 

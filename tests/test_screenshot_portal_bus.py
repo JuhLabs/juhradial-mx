@@ -3,9 +3,15 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from gi.repository import Gio, GLib
+
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+    "0000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
+)
 
 XML = '''<node><interface name="org.freedesktop.portal.Screenshot">
 <method name="Screenshot"><arg type="s" direction="in"/>
@@ -28,6 +34,10 @@ class ScreenshotPortalTest(unittest.TestCase):
         cls.bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus',
             'org.freedesktop.DBus', 'RequestName', GLib.Variant('(su)', ('org.freedesktop.portal.Desktop', 4)),
             None, 0, 2000, None)
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.png_path = Path(cls.directory.name) / "shot.png"
+        cls.png_path.write_bytes(PNG)
+        cls.uri = cls.png_path.as_uri()
         cls.registration = cls.bus.register_object('/org/freedesktop/portal/desktop',
             Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], cls.method, None, None)
 
@@ -44,7 +54,7 @@ class ScreenshotPortalTest(unittest.TestCase):
         invocation.return_value(GLib.Variant('(o)', (request,)))
         def respond():
             bus.emit_signal(sender, request, 'org.freedesktop.portal.Request', 'Response',
-                GLib.Variant('(ua{sv})', (cls.status, {'uri': GLib.Variant('s', 'file:///tmp/test.png')})))
+                GLib.Variant('(ua{sv})', (cls.status, {'uri': GLib.Variant('s', cls.uri)})))
             return False
         if cls.alternate:
             GLib.timeout_add(40, respond)
@@ -55,11 +65,15 @@ class ScreenshotPortalTest(unittest.TestCase):
         type(self).error = None
         type(self).alternate = False
         type(self).status = 0
+        self.sink = Path(type(self).directory.name) / "clipboard.png"
+        if self.sink.exists():
+            self.sink.unlink()
 
-    def run_helper(self):
-        proc = subprocess.Popen([sys.executable, str(HELPER), '--fallback', sys.executable,
-                                 '-c', 'print("FALLBACK")'], stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True)
+    def run_helper(self, mode="clipboard"):
+        env = dict(os.environ, JUH_CLIPBOARD_SINK=str(self.sink))
+        proc = subprocess.Popen([sys.executable, str(HELPER), "--output", mode],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, env=env)
         deadline = time.monotonic() + 8
         while proc.poll() is None and time.monotonic() < deadline:
             while GLib.MainContext.default().pending():
@@ -73,28 +87,35 @@ class ScreenshotPortalTest(unittest.TestCase):
     def test_success_and_alternate_handle(self):
         for alternate in (False, True):
             type(self).alternate = alternate
+            if self.sink.exists():
+                self.sink.unlink()
             code, out, err = self.run_helper()
             self.assertEqual(code, 0, err)
-            self.assertEqual(out.strip(), 'file:///tmp/test.png')
+            self.assertEqual(self.sink.read_bytes(), PNG)
+            self.assertNotIn("FALLBACK", out)
 
-    def test_cancel_and_failure_do_not_fall_back(self):
-        for status in (1, 2):
+    def test_cancel_and_failure_do_not_copy(self):
+        for status, expected in ((1, 2), (2, 1)):
             type(self).status = status
-            code, out, err = self.run_helper()
-            self.assertEqual(code, 0 if status == 1 else 1, err)
-            self.assertEqual(out, '')
+            code, _out, err = self.run_helper()
+            self.assertEqual(code, expected, err)
+            self.assertFalse(self.sink.exists())
 
-    def test_unavailable_falls_back_but_denied_does_not(self):
-        for name in ('org.freedesktop.DBus.Error.UnknownMethod', 'org.freedesktop.portal.Error.NotAllowed'):
+    def test_unavailable_and_denied_do_not_launch_another_tool(self):
+        for name, expected in (
+            ("org.freedesktop.DBus.Error.UnknownMethod", 3),
+            ("org.freedesktop.portal.Error.NotAllowed", 1),
+        ):
             type(self).error = name
             code, out, err = self.run_helper()
-            missing = name.endswith('UnknownMethod')
-            self.assertEqual(code, 0 if missing else 1, err)
-            self.assertEqual(out.strip(), 'FALLBACK' if missing else '')
+            self.assertEqual(code, expected, err)
+            self.assertNotIn("FALLBACK", out)
+            self.assertFalse(self.sink.exists())
 
     @classmethod
     def tearDownClass(cls):
         cls.bus.unregister_object(cls.registration)
+        cls.directory.cleanup()
 
 
 if __name__ == '__main__':
