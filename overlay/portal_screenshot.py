@@ -19,6 +19,11 @@ Exit status: 0 when the requested output succeeded, including a clipboard copy
 whose save was cancelled; 2 when the user cancelled before any output
 succeeded; 3 when the portal interface is missing; 1 for other failures.
 
+Portal Request response 1 is the only user cancellation. Response 2 and any
+other D-Bus error are failures: they are diagnosed and notified, and they do
+not select another capture tool. The save helper's own cancel result is not
+portal response 2.
+
 SPDX-License-Identifier: GPL-3.0
 """
 
@@ -47,6 +52,15 @@ DENIED = {"NotAllowed", "AccessDenied"}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 OUTPUTS = ("clipboard", "save", "both")
 
+# org.freedesktop.portal.Request response values. These are not process exits.
+PORTAL_SUCCESS = 0
+PORTAL_CANCELLED = 1
+PORTAL_FAILED = 2
+# save_png returns this when the user dismisses SaveFile. It deliberately
+# matches the process exit for a cancelled capture, and it must not be produced
+# from PORTAL_FAILED.
+SAVE_CANCELLED = 2
+
 
 def valid_png(data):
     blob = bytes(data) if isinstance(data, (bytes, bytearray)) else b""
@@ -60,21 +74,28 @@ def _remote_name(exc):
 
 
 def _classify(name):
+    """Map a D-Bus error name to an outcome. Unknown errors are not cancellation."""
     tail = name.rsplit(".", 1)[-1]
     if tail in UNAVAILABLE:
         return 3
     if tail in DENIED:
         return 4
-    return 1
+    return PORTAL_FAILED
 
 
 def screenshot_status(response, read_error=""):
-    """Portal 0 is success and 1 is cancellation. A failed image read is not a cancel."""
+    """Map a portal Response code to an outcome.
+
+    0 is success and 1 is user cancellation. Response 2, and any other code,
+    is a failure. A failed image read is not a cancellation either.
+    """
     if read_error:
         return 5
-    if response in (0, 1, 2):
-        return response
-    return 2
+    if response == PORTAL_SUCCESS:
+        return PORTAL_SUCCESS
+    if response == PORTAL_CANCELLED:
+        return PORTAL_CANCELLED
+    return PORTAL_FAILED
 
 
 def read_uri_bytes(uri):
@@ -145,7 +166,8 @@ def call_request(interface, method, build_variant, timeout=TIMEOUT_SECONDS):
 
     build_variant(token) returns the method argument. The screenshot URI, when
     present, is read before this function returns and stored as results['_png'].
-    Codes: portal 0/1/2, 3 interface unavailable, 4 permission denied, 1 other.
+    Codes: 0 success, 1 user cancellation, 2 portal or D-Bus failure,
+    3 interface unavailable, 4 permission denied, 5 timeout or unreadable image.
     """
     if Gio is None or GLib is None:
         return 3, {}
@@ -159,13 +181,18 @@ def call_request(interface, method, build_variant, timeout=TIMEOUT_SECONDS):
     sender = bus.get_unique_name()[1:].replace(".", "_")
     request_path = f"/org/freedesktop/portal/desktop/request/{sender}/{token}"
     loop = GLib.MainLoop()
-    state = {"code": 1, "results": {}}
+    state = {"code": PORTAL_FAILED, "results": {}}
 
     def on_response(_conn, _sender, _path, _iface, _signal, params, *_user):
         response, results = params.unpack()
         state["code"] = screenshot_status(response)
         state["results"] = dict(results or {})
-        uri = state["results"].get("uri", "") if response == 0 else ""
+        if response not in (PORTAL_SUCCESS, PORTAL_CANCELLED):
+            print(
+                f"portal_screenshot: {method} ended with portal response {response}",
+                file=sys.stderr,
+            )
+        uri = state["results"].get("uri", "") if response == PORTAL_SUCCESS else ""
         if uri:
             try:
                 state["results"]["_png"] = read_uri_bytes(uri)
@@ -217,7 +244,11 @@ def call_request(interface, method, build_variant, timeout=TIMEOUT_SECONDS):
 
 
 def capture_png():
-    """Return (code, png). code 0 carries valid PNG bytes. code 1 is cancellation."""
+    """Return (code, png). code 0 carries valid PNG bytes.
+
+    code 1 is user cancellation. code 2 is a portal or D-Bus failure, not a
+    cancellation, and this function does not try another capture tool.
+    """
     if GLib is None:
         return 3, None
 
@@ -251,7 +282,12 @@ def chosen_save_uri(results):
 
 
 def save_png(png, moment=None):
-    """Return 0 on write, 2 when the user cancels, or a portal error code."""
+    """Return 0 on write, SAVE_CANCELLED when the user cancels, or a failure code.
+
+    Portal response 2 is a failure. It is returned as 1 so it cannot be read
+    as SAVE_CANCELLED. A missing destination after success is a dismissal, not
+    a completed write.
+    """
     if GLib is None:
         return 3
     name = suggested_name(moment)
@@ -265,13 +301,15 @@ def save_png(png, moment=None):
         return GLib.Variant("(ssa{sv})", ("", "Save Screenshot", options))
 
     code, results = call_request(FILE_CHOOSER_IFACE, "SaveFile", build)
-    if code == 1:
-        return 2
-    if code != 0:
+    if code == PORTAL_CANCELLED:
+        return SAVE_CANCELLED
+    if code == PORTAL_FAILED:
+        return 1
+    if code != PORTAL_SUCCESS:
         return code
     uri = chosen_save_uri(results)
     if not uri:
-        return 2
+        return SAVE_CANCELLED
     try:
         write_png(uri, png)
     except Exception as exc:
@@ -400,7 +438,7 @@ def deliver(png, mode):
         if saved == 0:
             notify("Screenshot saved", "The image was written to the selected file.")
             return 0
-        if saved == 2:
+        if saved == SAVE_CANCELLED:
             return 2
         if saved == 4:
             notify("Could not save screenshot", "Permission to choose a destination was denied.")
@@ -414,7 +452,7 @@ def deliver(png, mode):
         notify("Screenshot copied and saved", "The same image is on the clipboard and in the selected file.")
         return 0
     if copied:
-        if saved == 2:
+        if saved == SAVE_CANCELLED:
             notify("Screenshot copied", "Saving was cancelled. The image remains on the clipboard.")
         else:
             notify("Screenshot copied", "The image could not be saved. It remains on the clipboard.")
@@ -422,7 +460,7 @@ def deliver(png, mode):
     if saved == 0:
         notify("Screenshot saved", "The image was written, but it could not be copied to the clipboard.")
         return 0
-    if saved == 2:
+    if saved == SAVE_CANCELLED:
         notify("Screenshot was not copied", copy_error or "Clipboard persistence failed.")
         return 1
     notify("Screenshot failed", copy_error or "The image could not be copied or saved.")
@@ -437,9 +475,9 @@ def run(argv=None):
         print("usage: portal_screenshot.py --output clipboard|save|both", file=sys.stderr)
         return 1
     code, png = capture_png()
-    if code == 1:
+    if code == PORTAL_CANCELLED:
         return 2
-    if code in (2, 5):
+    if code in (PORTAL_FAILED, 5):
         notify("Screenshot failed", "The screenshot portal did not return an image.")
         return 1
     if code == 4:

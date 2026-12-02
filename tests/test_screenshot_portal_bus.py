@@ -95,11 +95,28 @@ class ScreenshotPortalTest(unittest.TestCase):
             self.assertNotIn("FALLBACK", out)
 
     def test_cancel_and_failure_do_not_copy(self):
-        for status, expected in ((1, 2), (2, 1)):
-            type(self).status = status
-            code, _out, err = self.run_helper()
-            self.assertEqual(code, expected, err)
-            self.assertFalse(self.sink.exists())
+        type(self).status = 1
+        code, out, err = self.run_helper()
+        self.assertEqual(code, 2, err)
+        self.assertNotIn("Screenshot failed", err)
+        self.assertNotIn("FALLBACK", out)
+        self.assertFalse(self.sink.exists())
+        type(self).status = 2
+        code, out, err = self.run_helper()
+        self.assertEqual(code, 1, err)
+        self.assertIn("Screenshot failed", err)
+        self.assertIn("portal response 2", err)
+        self.assertNotIn("FALLBACK", out)
+        self.assertFalse(self.sink.exists())
+
+    def test_generic_dbus_error_notifies_and_does_not_copy(self):
+        type(self).error = "org.freedesktop.DBus.Error.Failed"
+        code, out, err = self.run_helper()
+        self.assertEqual(code, 1, err)
+        self.assertIn("Screenshot failed", err)
+        self.assertIn("org.freedesktop.DBus.Error.Failed", err)
+        self.assertNotIn("FALLBACK", out)
+        self.assertFalse(self.sink.exists())
 
     def test_unavailable_and_denied_do_not_launch_another_tool(self):
         for name, expected in (
