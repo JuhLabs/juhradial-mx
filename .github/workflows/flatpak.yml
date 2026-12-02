@@ -46,7 +46,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-gi gir1.2-glib-2.0 python3-pytest python3-pyqt6 dbus-daemon
+          sudo apt-get install -y python3-gi gir1.2-glib-2.0 python3-pytest python3-pyqt6 python3-pyqt6.qtsvg dbus-daemon
       - name: Run the tests on a private session bus
         env:
           QT_QPA_PLATFORM: offscreen
