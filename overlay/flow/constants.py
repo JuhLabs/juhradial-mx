@@ -1,5 +1,7 @@
 """Flow protocol constants and configuration"""
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, DATA_DIR
+
 from pathlib import Path
 
 # JuhRadialMX Flow server port (logitech-flow-kvm compatible)
@@ -18,12 +20,11 @@ FLOW_SERVICE_TYPE = "_juhradialmx._tcp.local."
 DISCOVERY_BROADCAST_INTERVAL = 5
 
 # Data directory
-DATA_DIR = Path.home() / ".local" / "share" / "juhradialmx"
 TOKENS_FILE = DATA_DIR / "flow_tokens.json"
 LINKED_COMPUTERS_FILE = DATA_DIR / "linked_computers.json"
 
 # Crypto key storage
-FLOW_KEYS_DIR = Path.home() / ".config" / "juhradial" / "flow_keys"
+FLOW_KEYS_DIR = CONFIG_DIR / "flow_keys"
 FLOW_PEERS_DIR = FLOW_KEYS_DIR / "peers"
 
 # Encrypted protocol constants

@@ -7,7 +7,10 @@ and settings launcher.
 SPDX-License-Identifier: GPL-3.0
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, PROFILES_FILE
+
 import os
+import sys
 import subprocess
 
 from PyQt6.QtGui import QColor, QPixmap, QPainter
@@ -81,7 +84,7 @@ def _config_section(key, default=None):
     from pathlib import Path
 
     try:
-        cfg = json.loads((Path.home() / ".config" / "juhradial" / "config.json").read_text())
+        cfg = json.loads((CONFIG_FILE).read_text())
     except (OSError, ValueError):
         return default
     return cfg.get(key, default) if isinstance(cfg, dict) else default
@@ -93,7 +96,7 @@ def _config_radial_section():
     from pathlib import Path
 
     try:
-        cfg = json.loads((Path.home() / ".config" / "juhradial" / "config.json").read_text())
+        cfg = json.loads((CONFIG_FILE).read_text())
     except (OSError, ValueError):
         return {}
     radial = cfg.get("radial") if isinstance(cfg, dict) else None
@@ -546,6 +549,8 @@ def resolve_screenshot_command(configured_cmd: str) -> str:
     import importlib.util
     import shutil
 
+    if os.environ.get("FLATPAK_ID"):
+        return _PORTAL_SCREENSHOT_CMD
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
     if "kde" in desktop or "plasma" in desktop:
         return configured_cmd
@@ -581,7 +586,7 @@ def app_slices(app, profiles_path=None):
 
     if not app:
         return None
-    path = profiles_path or Path.home() / ".config" / "juhradial" / "profiles.json"
+    path = profiles_path or PROFILES_FILE
     try:
         with open(path, "r", encoding="utf-8") as f:
             hw = (json.load(f).get("hardware") or {}).get(app) or {}
@@ -599,7 +604,7 @@ def load_actions_from_config():
     global ACTION_IDS, ACTION_ICON_NAMES
     ACTION_IDS = list(DEFAULT_ACTION_IDS)
     ACTION_ICON_NAMES = list(DEFAULT_ACTION_ICON_NAMES)
-    config_path = Path.home() / ".config" / "juhradial" / "config.json"
+    config_path = CONFIG_FILE
 
     try:
         if config_path.exists():
@@ -888,7 +893,7 @@ def _settings_qt_loads(main_py):
     and a window that cannot be built would leave the tray entry doing nothing."""
     check = os.path.join(os.path.dirname(main_py), "bridge", "compat.py")
     try:
-        return subprocess.run(["python3", check], stdout=subprocess.DEVNULL,
+        return subprocess.run([sys.executable, check], stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL, timeout=20, check=False).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
@@ -906,7 +911,7 @@ def open_settings():
     qt_script = _settings_qt_script()
     if qt_script:
         subprocess.Popen(
-            ["python3", qt_script],
+            [sys.executable, qt_script],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -931,7 +936,7 @@ def open_settings():
             pass  # Settings process may not be running
 
     subprocess.Popen(
-        ["python3", settings_script],
+        [sys.executable, settings_script],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -969,7 +974,7 @@ def load_minimal_mode():
     import json
     from pathlib import Path
 
-    config_path = Path.home() / ".config" / "juhradial" / "config.json"
+    config_path = CONFIG_FILE
     try:
         if config_path.exists():
             with open(config_path, "r", encoding="utf-8") as f:

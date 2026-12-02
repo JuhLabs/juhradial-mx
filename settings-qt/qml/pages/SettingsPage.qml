@@ -28,7 +28,7 @@ Item {
     property bool minimal: !!Backend.get("radial.minimal_mode", false)
     Connections {
         target: Backend
-        function onConfigChanged() { page.autostart = Backend.autostartStatus(); page.minimal = !!Backend.get("radial.minimal_mode", false) }
+        function onConfigChanged() { startAtLoginToggle.checked = Backend.get("app.start_at_login", false); page.autostart = Backend.autostartStatus(); page.minimal = !!Backend.get("radial.minimal_mode", false) }
         function onAvailabilityChanged() { page.services = Backend.serviceStatus() }
     }
     readonly property string _accent: Theme.accent.toString().slice(1)
@@ -449,9 +449,15 @@ Item {
                                 onClicked: { Backend.repairAutostart(); page.refreshStatus() }
                             }
                             Toggle {
+                                id: startAtLoginToggle
                                 anchors.verticalCenter: parent.verticalCenter
-                                checked: Backend.get("app.start_at_login", true)
-                                onToggled: (v) => { Backend.setStartAtLogin(v); page.refreshStatus() }
+                                enabled: !Backend.autostartPending
+                                checked: Backend.get("app.start_at_login", false)
+                                onToggled: (v) => {
+                                    Backend.setStartAtLogin(v)
+                                    checked = Backend.get("app.start_at_login", false)
+                                    page.refreshStatus()
+                                }
                             }
                         }
                     }

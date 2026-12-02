@@ -875,8 +875,9 @@ DEFAULT_CONFIG = {
     "thumbwheel": {"mode": "off", "invert": False, "speed": 1, "threshold": 4},
     "buttons": {k: d for (k, _l, d) in BUTTON_SLOTS},
     # Start at Login defaults on (the installer writes the autostart entry).
-    "app": {"start_at_login": True, "show_tray_icon": True, "suggest_profiles": True,
-            "check_updates": True},
+    "app": {"start_at_login": not bool(os.environ.get("FLATPAK_ID")), "show_tray_icon": True, "suggest_profiles": True,
+            # Off in the Flatpak: updates come from the repository it was installed from.
+            "check_updates": not bool(os.environ.get("FLATPAK_ID"))},
     # wheel "" is the overlay no-op (falsy in _config_wheel_key), so a merged
     # default never overrides the theme-derived wheel for existing users.
     "radial": {"minimal_mode": False, "wheel": "", "click_outside_closes": True},
@@ -4980,6 +4981,10 @@ class Backend(QObject):
     def isKde(self):
         return "kde" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
 
+    @pyqtProperty(bool, constant=True)
+    def isFlatpak(self):
+        return bool(os.environ.get("FLATPAK_ID"))
+
     # ---- installed applications ("Pick application" for slices and links) ----
     @staticmethod
     def _command_for_exec(exec_line):
@@ -4993,6 +4998,9 @@ class Backend(QObject):
         """Installed applications as the desktop menu lists them (Gio), without
         hidden entries and without Terminal=true ones, which open no window
         when launched from a slice. Sorted by name."""
+        if os.environ.get("FLATPAK_ID"):
+            self.toast.emit(_("Host application picking is unavailable in this restricted Flatpak. Use a shortcut or open a link instead."))
+            return []
         try:
             from gi.repository import Gio
         except Exception:
@@ -5081,6 +5089,9 @@ class Backend(QObject):
 
     @pyqtSlot(bool)
     def setStartAtLogin(self, on):
+        if os.environ.get("FLATPAK_ID"):
+            self._request_flatpak_autostart(bool(on))
+            return
         self.setLocal("app.start_at_login", bool(on))
         try:
             if on:
@@ -5089,6 +5100,49 @@ class Backend(QObject):
                 AUTOSTART.unlink()
         except Exception as e:
             self.toast.emit(_("Autostart: {error}").format(error=e))
+
+    @pyqtProperty(bool, notify=configChanged)
+    def autostartPending(self):
+        return getattr(self, "_autostart_process", None) is not None
+
+    def _request_flatpak_autostart(self, on):
+        if self.autostartPending:
+            return
+        process = QProcess(self)
+        self._autostart_process = process
+        self._autostart_requested = on
+        self._autostart_error = ""
+        self.configChanged.emit()
+
+        def complete(exit_code, *unused):
+            if getattr(self, "_autostart_process", None) is not process:
+                return
+            self._autostart_process = None
+            try:
+                raw = bytes(process.readAllStandardOutput()).decode("utf-8")
+                result = json.loads(raw)
+                if exit_code != 0 or "error" in result:
+                    raise ValueError(result.get("error", "The desktop startup request failed."))
+                if not isinstance(result.get("autostart"), bool):
+                    raise ValueError("The desktop did not return an autostart result.")
+                confirmed = result["autostart"]
+                self.setLocal("app.autostart_portal_confirmed", True)
+                self.setLocal("app.start_at_login", confirmed)
+                if confirmed != on:
+                    self._autostart_error = _("The desktop did not approve the requested startup setting.")
+                    self.toast.emit(self._autostart_error)
+            except (ValueError, TypeError) as error:
+                self._autostart_error = str(error)
+                self.toast.emit(_("Autostart: {error}").format(error=error))
+            finally:
+                process.deleteLater()
+                self.configChanged.emit()
+
+        process.finished.connect(complete)
+        process.errorOccurred.connect(
+            lambda error: complete(-1) if error == QProcess.ProcessError.FailedToStart else None)
+        helper = pathlib.Path(__file__).with_name("background_portal.py")
+        process.start(sys.executable, [str(helper), "enable" if on else "disable"])
 
     @staticmethod
     def _installed_launcher():
@@ -5128,6 +5182,8 @@ class Backend(QObject):
         /usr/bin/juhradial-mx, which fails with status=127 on curl installs
         (#32, #129). A valid entry is left alone.
         """
+        if os.environ.get("FLATPAK_ID"):
+            return
         if not self.get("app.start_at_login", True):
             return
         try:
@@ -5820,7 +5876,7 @@ class Backend(QObject):
         """Ask GitHub for the latest release. Only this one request is made,
         only when app.check_updates is on (or Check now was pressed), and at
         most once a day; nothing about this machine is sent."""
-        if not force and not self.get("app.check_updates", True):
+        if not force and not self.get("app.check_updates", not os.environ.get("FLATPAK_ID")):
             return
         if not force and time.time() - float(self._update.get("checked") or 0) < UPDATE_INTERVAL_S:
             return
@@ -6109,7 +6165,8 @@ class Backend(QObject):
     @pyqtSlot()
     def restartDaemon(self):
         try:
-            subprocess.Popen(["systemctl", "--user", "restart", "juhradialmx-daemon.service"],
+            subprocess.Popen((["juhradial-mx", "--restart-daemon"] if os.environ.get("FLATPAK_ID")
+                              else ["systemctl", "--user", "restart", "juhradialmx-daemon.service"]),
                              start_new_session=True)
             self.notify(_("Restarting the background service…"), "info")
         except OSError as e:
@@ -6119,6 +6176,9 @@ class Backend(QObject):
     def restartOverlay(self):
         """Stop the running overlay (by its bus name's owner) and start it
         again through the launcher, which starts whatever is not running."""
+        if os.environ.get("FLATPAK_ID"):
+            subprocess.Popen(["juhradial-mx", "--restart-overlay"])
+            return
         pid = self._overlay_pid()
         if pid:
             try:
@@ -6146,6 +6206,16 @@ class Backend(QObject):
     # ---- autostart health (the #129 / #32 failures were invisible) ----
     @pyqtSlot(result="QVariant")
     def autostartStatus(self):
+        if os.environ.get("FLATPAK_ID"):
+            if self.autostartPending:
+                return {"ok": True, "text": _("Waiting for the desktop to confirm…")}
+            error = getattr(self, "_autostart_error", "")
+            if error:
+                return {"ok": False, "text": error}
+            on = bool(self.get("app.start_at_login", False))
+            if on and not self.get("app.autostart_portal_confirmed", False):
+                return {"ok": False, "text": _("Ask your desktop to enable start at login.")}
+            return {"ok": True, "text": (_("Startup was approved by your desktop.") if on else "")}
         on = bool(self.get("app.start_at_login", True))
         if not on:
             return {"ok": True, "text": ""}
@@ -6160,6 +6230,9 @@ class Backend(QObject):
 
     @pyqtSlot()
     def repairAutostart(self):
+        if os.environ.get("FLATPAK_ID"):
+            self.setStartAtLogin(getattr(self, "_autostart_requested", bool(self.get("app.start_at_login", False))))
+            return
         try:
             self._write_autostart(self._find_launcher())
             self.notify(_("Login entry repaired"), "success")
