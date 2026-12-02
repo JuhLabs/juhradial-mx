@@ -77,7 +77,9 @@ jobs:
 
       - name: Check that cargo-sources.json matches daemon/Cargo.lock
         run: |
-          git clone --depth 1 https://github.com/flatpak/flatpak-builder-tools "$RUNNER_TEMP/fbt"
+          git init --quiet "$RUNNER_TEMP/fbt"
+          git -C "$RUNNER_TEMP/fbt" fetch --quiet --depth 1 https://github.com/flatpak/flatpak-builder-tools 9d86d336a39b9af38b86f114b6ce5820fe260f91
+          git -C "$RUNNER_TEMP/fbt" checkout --quiet FETCH_HEAD
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet aiohttp tomlkit toml
           "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP/fbt/cargo/flatpak-cargo-generator.py" \

@@ -7,20 +7,24 @@
 # the sandbox. It is the same set of steps install.sh does for the native
 # install, without the files, services and desktop entries.
 #
-#   sh "$(flatpak info --show-location org.juhlabs.JuhRadialMX)/files/share/juhradial/host-setup.sh"
-#   sh packaging/flatpak/host-setup.sh --dry-run     (from a source checkout)
+#   bash "$(flatpak info --show-location org.juhlabs.JuhRadialMX)/files/share/juhradial/host-setup.sh"
+#   bash packaging/flatpak/host-setup.sh --dry-run     (from a source checkout)
 #
 # Options:
 #   --dry-run     print what would be done, change nothing
+#   --with-input-group
+#                 also add your user to the "input" group (off by default, see below)
 #   --rules DIR   take the udev rules from DIR instead of auto-detecting them
 
 set -eu
 
 dry=0
 rules_dir=""
+with_input_group=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run) dry=1 ;;
+        --with-input-group) with_input_group=1 ;;
         --rules) rules_dir="${2:?--rules needs a directory}"; shift ;;
         -h|--help) sed -n '2,/^set -eu/p' "$0" | sed '$d;s/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -75,14 +79,20 @@ run $priv udevadm control --reload-rules
 run $priv udevadm trigger --action=add --subsystem-match=hidraw --subsystem-match=input --subsystem-match=misc
 
 # 99-juhradialmx.rules grants hidraw to group "input". The 70-... uaccess rule
-# already covers Logitech devices for the logged-in user; the group is for
-# devices of other makers (macro recording) and for sessions without logind.
-if ! getent group input >/dev/null 2>&1; then
-    run $priv groupadd input
-fi
-if ! id -nG "$user" | grep -qw input; then
-    run $priv usermod -aG input "$user"
-    echo "Added $user to the input group: log out and back in for it to apply."
+# already covers Logitech devices for the logged-in user, so the group is only
+# needed for devices of other makers (macro recording) and for sessions without
+# logind. Members of "input" can read every keyboard on the machine, and the
+# Flatpak has --device=all, so this is opt-in: pass --with-input-group.
+if [ "$with_input_group" = 1 ]; then
+    if ! getent group input >/dev/null 2>&1; then
+        run $priv groupadd input
+    fi
+    if ! id -nG "$user" | grep -qw input; then
+        run $priv usermod -aG input "$user"
+        echo "Added $user to the input group: log out and back in for it to apply."
+    fi
+else
+    echo "Skipped the input group (Logitech devices work through the uaccess rule). Re-run with --with-input-group if you need it."
 fi
 
 echo "Done. Reconnect the mouse (or log out and in), then start JuhRadial MX."

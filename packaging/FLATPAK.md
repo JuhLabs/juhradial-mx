@@ -24,7 +24,7 @@ Behaviour that depends on the host compositor is unchanged: KWin scripting, GNOM
 
 ### Desktop actions without leaving the sandbox
 
-There is no `flatpak-spawn` and no `org.freedesktop.Flatpak` permission, so nothing runs on the host.
+The Flatpak does not use `flatpak-spawn` and does not ask for `org.freedesktop.Flatpak`, so it has no supported way to start host programs. That is not the same as being sealed in: the permissions below (KWin and plasmashell on the session bus, the X11 socket, `--device=all`) each give the app ways out of the sandbox, and each exists for a feature (see the permissions table and the paragraph under it). Treat the sandbox as packaging and tidiness, not as a security boundary.
 
 - Screenshots use the Screenshot portal. "Files" opens a directory chooser and hands the chosen directory to the OpenURI portal, so no home or filesystem access is granted.
 - Login startup uses the Background portal; only the portal's confirmed answer changes the switch. It is off by default in the Flatpak.
@@ -46,7 +46,14 @@ There is no `flatpak-spawn` and no `org.freedesktop.Flatpak` permission, so noth
 
 Not requested: any `--filesystem`, `--socket=session-bus`, `--talk-name=org.freedesktop.Flatpak`, `flatpak-spawn`. KWin reads the script file the daemon writes from `$XDG_RUNTIME_DIR/app/org.juhlabs.JuhRadialMX`, which Flatpak already shares with the host at the same path; the supervisor points `TMPDIR` there.
 
-KWin scripting, X11 and `--device=all` are powerful permissions. This is not a strong isolation boundary, only a packaging one.
+Honestly, what each of the powerful permissions can do and why it is there:
+
+- `org.kde.KWin`: the daemon loads a KWin script to read the cursor position and active window. KWin scripts run in the compositor, outside the sandbox, and can call other D-Bus services on the host. Needed for cursor and window tracking on Plasma.
+- `org.kde.plasmashell`: used to evaluate scripts in the shell for panel and tray integration. The same caveat applies: it runs code in a host process.
+- `--socket=x11`: the overlay positions itself through XWayland. An X11 client can see keyboard and pointer input of other X11 clients.
+- `--device=all`: Flatpak has no narrower permission for `/dev/hidraw*`. It exposes every device node the host's udev rules allow the user to open (mice, keyboards, input devices, and the GPU).
+
+Together these mean a compromised JuhRadial could escape the sandbox. The Flatpak does not claim otherwise.
 
 The config lives in the sandbox (`~/.var/app/org.juhlabs.JuhRadialMX/config/juhradial`), not in `~/.config/juhradial`; the overlay, Settings and Flow all use the same XDG paths (`overlay/config_paths.py`).
 
@@ -55,12 +62,14 @@ The config lives in the sandbox (`~/.var/app/org.juhlabs.JuhRadialMX/config/juhr
 The daemon needs read and write access to the mouse's hidraw node and to `/dev/uinput`. On the host, once:
 
 ```bash
-sh "$(flatpak info --show-location org.juhlabs.JuhRadialMX)/files/share/juhradial/host-setup.sh"
+bash "$(flatpak info --show-location org.juhlabs.JuhRadialMX)/files/share/juhradial/host-setup.sh"
 ```
 
-From a source checkout: `sh packaging/flatpak/host-setup.sh` (add `--dry-run` to print the steps first). It installs `60-ydotool-uinput.rules`, `70-juhradialmx-uaccess.rules` and `99-juhradialmx.rules` into `/etc/udev/rules.d`, loads `uinput` now and at boot, reloads udev and adds you to the `input` group, the same as `install.sh`. Reconnect the mouse, or log out and in.
+From a source checkout: `bash packaging/flatpak/host-setup.sh` (add `--dry-run` to print the steps first; the script needs bash). It installs `60-ydotool-uinput.rules`, `70-juhradialmx-uaccess.rules` and `99-juhradialmx.rules` into `/etc/udev/rules.d`, loads `uinput` now and at boot, and reloads udev. Reconnect the mouse, or log out and in.
 
-On image-based systems (Bazzite, Silverblue) `/etc/udev/rules.d` and `/etc/modules-load.d` are writable and survive updates; `usermod -aG input` may need the group entry copied from `/usr/lib/group` first, which `install.sh` handles and this script does not.
+Adding you to the `input` group is opt-in: `--with-input-group`. The `70-` uaccess rule already gives the logged-in user access to Logitech devices, so most people do not need it; members of `input` can read every keyboard on the machine. The script installs the rules from the Flatpak's app directory, so run `--dry-run` first and read what it will copy.
+
+On image-based systems (Bazzite, Silverblue) `/etc/udev/rules.d` and `/etc/modules-load.d` are writable and survive updates; `usermod -aG input` (with `--with-input-group`) may need the group entry copied from `/usr/lib/group` first, which `install.sh` handles and this script does not.
 
 ## Build and test
 
@@ -101,9 +110,9 @@ The manifest builds the checkout it sits in (`type: dir`). A package repository 
 
 ## Testing status
 
-- CI builds the Flatpak and smoke-tests the sandbox (see above), on x86_64.
+- CI builds the Flatpak and smoke-tests the sandbox (see above), on x86_64 and aarch64 (native arm runner).
 - zany130 tested the daemon, the overlay and the KWin integration on Bazzite (KDE Plasma, Wayland) with `--socket=x11`, with an MX Master 2S and an MX 4, on their earlier KDE 6.10 build.
-- Not tested: this exact merged build on real hardware or a real desktop, `host-setup.sh` outside `--dry-run`, aarch64 (in the manifest, not built), real Flow pairing between two computers, login autostart across a logout, the real screenshot and folder dialogs.
+- Not tested: this exact merged build on real hardware or a real desktop, `host-setup.sh` outside `--dry-run`, real Flow pairing between two computers, login autostart across a logout, the real screenshot and folder dialogs.
 
 ## Flathub
 

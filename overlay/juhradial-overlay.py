@@ -1107,7 +1107,9 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
                     cmd_args = (["juhradial-run-command", "--exec", cmd]
                                 if os.environ.get("FLATPAK_ID") else shlex.split(cmd))
                     subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL
+                        cmd_args, stdout=subprocess.DEVNULL,
+                        stderr=(None if os.environ.get("FLATPAK_ID")
+                                else subprocess.DEVNULL),
                     )
                 except ValueError as e:
                     print(f"Invalid command syntax: {cmd} - {e}")
@@ -1174,7 +1176,9 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
                     cmd_args = (["juhradial-run-command", "--exec", cmd]
                                 if os.environ.get("FLATPAK_ID") else shlex.split(cmd))
                     subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL
+                        cmd_args, stdout=subprocess.DEVNULL,
+                        stderr=(None if os.environ.get("FLATPAK_ID")
+                                else subprocess.DEVNULL),
                     )
                 except ValueError as e:
                     print(f"Invalid command syntax: {cmd} - {e}")

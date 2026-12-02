@@ -97,7 +97,7 @@ if os.environ.get('FLATPAK_ID'):
         time.sleep(.05)
     if not input_socket.exists():
         print('Bundled input helper unavailable; check /dev/uinput access. Shortcuts may fail.', flush=True)
-        print('Host setup is needed once: sh "$(flatpak info --show-location ' + os.environ['FLATPAK_ID'] + ')/files/share/juhradial/host-setup.sh"', flush=True)
+        print('Host setup is needed once: bash "$(flatpak info --show-location ' + os.environ['FLATPAK_ID'] + ')/files/share/juhradial/host-setup.sh"', flush=True)
 
 config = Path(os.environ['XDG_CONFIG_HOME']) / 'juhradial/config.json'
 daemon_command = [str(APP_ROOT / 'bin/juhradiald'), '--config', str(config)]

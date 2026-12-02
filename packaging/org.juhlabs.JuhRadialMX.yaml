@@ -36,14 +36,13 @@ finish-args:
   # x11, not fallback-x11: the overlay positions itself through XWayland, and
   # fallback-x11 does not expose the X socket when Wayland is available.
   - --socket=x11
-  - --device=dri
   # Logitech Flow finds and talks to its peers on the LAN.
   - --share=network
 
   # The daemon talks HID++ to the mouse over /dev/hidraw* and reads
   # /dev/input/event*, and ydotool injects shortcuts through /dev/uinput.
   # Flatpak has no narrower device permission that covers hidraw, so this is
-  # --device=all. It only opens the nodes: the host must still grant the user
+  # --device=all (which also covers the GPU). It only opens the nodes: the host must still grant the user
   # access to them (udev rules, packaging/FLATPAK.md).
   - --device=all
 
