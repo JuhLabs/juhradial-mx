@@ -132,7 +132,7 @@ jobs:
           echo "--- Settings app Qt report"
           run 'cd /app/share/juhradial/settings-qt && QT_QPA_PLATFORM=offscreen python3 bridge/compat.py'
           echo "--- host setup script finds its rules (dry run from the installed copy)"
-          sh "$(flatpak info --user --show-location org.juhlabs.JuhRadialMX)/files/share/juhradial/host-setup.sh" --dry-run
+          bash "$(flatpak info --user --show-location org.juhlabs.JuhRadialMX)/files/share/juhradial/host-setup.sh" --dry-run
 
       - name: Start the services without a mouse (informational)
         # A session bus, no compositor and no device: the daemon should claim its
