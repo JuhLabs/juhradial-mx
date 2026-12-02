@@ -51,7 +51,9 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 -m pytest -q -rs \
+          # No activatable desktop portal on the private bus (the runner image ships one).
+          mkdir -p "$RUNNER_TEMP/no-services"
+          XDG_DATA_DIRS="$RUNNER_TEMP/no-services" dbus-run-session -- env JUH_TEST_PRIVATE_BUS=1 python3 -m pytest -q -rs \
             tests/test_file_manager_bus.py tests/test_screenshot_portal_bus.py \
             tests/test_flatpak_background.py tests/test_flatpak_lifecycle.py \
             tests/test_flatpak_commands.py tests/test_flow_xdg.py tests/test_overlay_config_paths.py
