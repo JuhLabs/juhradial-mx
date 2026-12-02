@@ -9,6 +9,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'overlay'))
 
 class FlowPathsTest(unittest.TestCase):
+ @unittest.skipUnless(os.environ.get('JUH_ISOLATED')=='1','runs in a fresh interpreter, see test_in_fresh_interpreter')
  def test_state_and_live_clipboard_setting_use_xdg(self):
   with tempfile.TemporaryDirectory() as tmp:
    os.environ['XDG_CONFIG_HOME']=str(Path(tmp)/'config')
@@ -30,5 +31,12 @@ class FlowPathsTest(unittest.TestCase):
    self.assertFalse(sharing_enabled())
    config.write_text(json.dumps({'flow':{'share_clipboard':True}}))
    self.assertTrue(sharing_enabled())
+
+def test_in_fresh_interpreter():
+ # The paths are read when the modules are first imported, and the rest of the
+ # suite has imported them already. A new process sees the XDG variables set here.
+ import subprocess
+ result=subprocess.run([sys.executable,__file__],env=dict(os.environ,JUH_ISOLATED='1'),capture_output=True,text=True,timeout=120)
+ assert result.returncode==0,result.stdout+result.stderr
 
 if __name__=='__main__':unittest.main()

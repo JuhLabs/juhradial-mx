@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'overlay'))
 
 
 class OverlayConfigTest(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get('JUH_ISOLATED') == '1', 'runs in a fresh interpreter, see test_in_fresh_interpreter')
     def test_xdg_configuration_and_atomic_edits(self):
         with tempfile.TemporaryDirectory() as tmp:
             old = os.environ.get('XDG_CONFIG_HOME')
@@ -40,6 +41,15 @@ class OverlayConfigTest(unittest.TestCase):
                     os.environ.pop('XDG_CONFIG_HOME', None)
                 else:
                     os.environ['XDG_CONFIG_HOME'] = old
+
+
+def test_in_fresh_interpreter():
+    # overlay_actions reads its config path when first imported, and the rest of
+    # the suite has imported it already; a new process sees the XDG variable set here.
+    import subprocess
+    result = subprocess.run([sys.executable, __file__], env=dict(os.environ, JUH_ISOLATED='1'),
+                            capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 if __name__ == '__main__':
