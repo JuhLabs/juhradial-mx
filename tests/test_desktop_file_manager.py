@@ -29,7 +29,8 @@ class FileManagerTest(unittest.TestCase):
             for config in (None, {}, {'radial_menu': {'slices': []}}):
                 if config is not None:
                     actions.CONFIG_FILE.write_text(json.dumps(config))
-                result = actions.load_actions_from_config()
+                with patch('shutil.which', return_value='/usr/bin/spectacle'):
+                    result = actions.load_actions_from_config()
                 self.assertIn('portal_open_folder.py', result[6][2])
                 self.assertEqual(result[4][2], 'spectacle')
                 self.assertNotIn('portal_screenshot.py', result[4][2])

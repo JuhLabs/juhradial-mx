@@ -68,6 +68,15 @@ def _classify(name):
     return 1
 
 
+def screenshot_status(response, read_error=""):
+    """Portal 0 is success and 1 is cancellation. A failed image read is not a cancel."""
+    if read_error:
+        return 5
+    if response in (0, 1, 2):
+        return response
+    return 2
+
+
 def read_uri_bytes(uri):
     """Read a portal URI immediately. The temporary screenshot may be deleted."""
     if Gio is None:
@@ -154,7 +163,7 @@ def call_request(interface, method, build_variant, timeout=TIMEOUT_SECONDS):
 
     def on_response(_conn, _sender, _path, _iface, _signal, params, *_user):
         response, results = params.unpack()
-        state["code"] = response if response in (0, 1, 2) else 1
+        state["code"] = screenshot_status(response)
         state["results"] = dict(results or {})
         uri = state["results"].get("uri", "") if response == 0 else ""
         if uri:
@@ -203,7 +212,7 @@ def call_request(interface, method, build_variant, timeout=TIMEOUT_SECONDS):
             GLib.source_remove(timer)
     if state.get("read_error"):
         print(f"portal_screenshot: could not read screenshot: {state['read_error']}", file=sys.stderr)
-        return 1, state["results"]
+        return screenshot_status(state["code"], state["read_error"]), state["results"]
     return state["code"], state["results"]
 
 

@@ -34,9 +34,12 @@ remain isolated. Keep the GUI, overlay and daemon in the same environment.
 The original Screenshot action (`screenshot`) still launches the configured
 desktop tool. On KDE that default is `spectacle`. GNOME, COSMIC and generic
 defaults remain `gnome-screenshot --interactive`, `cosmic-screenshot` and
-`flameshot gui`. A saved custom command, including one with arguments or an
-absolute path, is left unchanged. Choosing Screenshot does not open the
-Screenshot portal, and existing button assignments, radial slices and
+`flameshot gui`. If one of those four presets is saved but its program is not
+installed, the slice uses another installed screenshot tool, and otherwise the
+clipboard portal action. A saved custom command, including one with arguments
+or an absolute path, is left unchanged, and an installed program is not
+replaced. Choosing Screenshot does not open the Screenshot portal when the
+configured tool is present. Existing button assignments, radial slices and
 application profiles do not need a migration.
 
 Three separate actions use

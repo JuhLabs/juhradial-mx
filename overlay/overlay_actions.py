@@ -518,13 +518,59 @@ ICON_NAME_MAP = {
 
 # Only unadorned built-in commands are adapted. Arguments, absolute paths and
 # custom scripts belong to the user and must keep their original semantics.
-# The original screenshot action is not adapted: Spectacle, Flameshot and the
-# other desktop tools stay native. Portal capture is a separate action.
+# An installed screenshot tool stays native. A missing built-in preset can
+# fall back to another installed tool or the clipboard portal action.
 PORTAL_SCREENSHOT_MODES = {
     "screenshot_portal_clipboard": "clipboard",
     "screenshot_portal_save": "save",
     "screenshot_portal_both": "both",
 }
+
+
+def resolve_screenshot_command(configured_cmd: str) -> str:
+    """Keep an installed screenshot tool. A missing built-in preset can fall back.
+
+    Custom commands, including arguments and absolute paths, stay as written.
+    An installed program is not replaced by the portal. The fallback is only
+    for the four desktop presets when that program is absent: the desktop's
+    own tool, then any other installed tool, then the clipboard portal action.
+    """
+    import importlib.util
+    import shutil
+
+    presets = {
+        "spectacle": "spectacle",
+        "gnome-screenshot --interactive": "gnome-screenshot",
+        "cosmic-screenshot": "cosmic-screenshot",
+        "flameshot gui": "flameshot",
+    }
+    configured = configured_cmd.strip()
+    binary = presets.get(configured)
+    if binary is None or shutil.which(binary):
+        return configured_cmd
+
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+    ordered = []
+    if "gnome" in desktop:
+        ordered.append(("gnome-screenshot", "gnome-screenshot --interactive"))
+    if "cosmic" in desktop:
+        ordered.append(("cosmic-screenshot", "cosmic-screenshot"))
+    ordered.extend((
+        ("gnome-screenshot", "gnome-screenshot --interactive"),
+        ("flameshot", "flameshot gui"),
+        ("spectacle", "spectacle"),
+        ("cosmic-screenshot", "cosmic-screenshot"),
+    ))
+    seen = set()
+    for name, command in ordered:
+        if name in seen or name == binary:
+            continue
+        seen.add(name)
+        if shutil.which(name):
+            return command
+    if importlib.util.find_spec("gi") is not None:
+        return portal_screenshot_invocation("clipboard")
+    return configured_cmd
 
 
 def portal_screenshot_invocation(mode: str) -> str:
@@ -570,6 +616,8 @@ def resolved_default_actions():
         label, kind, command, color, icon, submenu = action
         if kind == "exec" and action_id == "files":
             command = resolve_file_manager_command(command)
+        elif kind == "exec" and action_id == "screenshot":
+            command = resolve_screenshot_command(command)
         elif kind == "exec" and action_id in PORTAL_SCREENSHOT_MODES:
             command = resolve_portal_screenshot_command(action_id, command)
         result.append((label, kind, command, color, icon, submenu))
@@ -646,6 +694,8 @@ def load_actions_from_config():
                 command = slice_data.get("command", "")
                 if action_id == "files" and action_type == "exec":
                     command = resolve_file_manager_command(command)
+                elif action_id == "screenshot" and action_type == "exec":
+                    command = resolve_screenshot_command(command)
                 elif action_id in PORTAL_SCREENSHOT_MODES and action_type == "exec":
                     command = resolve_portal_screenshot_command(action_id, command)
                 color = slice_data.get("color", "teal")

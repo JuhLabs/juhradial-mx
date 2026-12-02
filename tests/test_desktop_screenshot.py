@@ -33,11 +33,51 @@ class NativeScreenshotTest(unittest.TestCase):
                 slices.append(dict(action_id="none", type="none", command="", label="Do Nothing"))
             actions.CONFIG_FILE.write_text(json.dumps({"radial_menu": {"slices": slices}}))
             before = actions.CONFIG_FILE.read_bytes()
-            loaded = actions.load_actions_from_config()
+            with patch("shutil.which", return_value="/usr/bin/spectacle"):
+                loaded = actions.load_actions_from_config()
             self.assertEqual([item[2] for item in loaded[:4]],
                              ["spectacle", "spectacle --region", "/opt/Capture", "flameshot gui"])
             self.assertEqual(actions.CONFIG_FILE.read_bytes(), before)
             self.assertEqual(actions.DEFAULT_ACTIONS[4][2], "spectacle")
+
+    def test_missing_preset_falls_back_without_replacing_an_installed_tool(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(actions, "CONFIG_FILE", Path(tmp) / "config.json"), \
+                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"), \
+                patch.object(actions, "ACTIVE_APP", ""), \
+                patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "GNOME"}, clear=False):
+            slices = []
+            for command in ("spectacle", "spectacle --region", "/opt/Capture", "flameshot gui"):
+                slices.append(dict(action_id="screenshot", type="exec", command=command, label="Screenshot"))
+            while len(slices) < 8:
+                slices.append(dict(action_id="none", type="none", command="", label="Do Nothing"))
+            actions.CONFIG_FILE.write_text(json.dumps({"radial_menu": {"slices": slices}}))
+
+            def installed(name):
+                return "/usr/bin/" + name
+
+            with patch.object(shutil, "which", side_effect=installed):
+                loaded = actions.load_actions_from_config()
+            self.assertEqual([item[2] for item in loaded[:4]],
+                             ["spectacle", "spectacle --region", "/opt/Capture", "flameshot gui"])
+
+            def gnome_only(name):
+                return "/usr/bin/gnome-screenshot" if name == "gnome-screenshot" else None
+
+            with patch.object(shutil, "which", side_effect=gnome_only):
+                loaded = actions.load_actions_from_config()
+            self.assertEqual(loaded[0][2], "gnome-screenshot --interactive")
+            self.assertEqual(loaded[1][2], "spectacle --region")
+            self.assertEqual(loaded[2][2], "/opt/Capture")
+
+            with patch.object(shutil, "which", return_value=None), \
+                    patch("importlib.util.find_spec", return_value=object()):
+                loaded = actions.load_actions_from_config()
+            self.assertIn("portal_screenshot.py", loaded[0][2])
+            self.assertIn("--output", loaded[0][2])
+            self.assertIn("clipboard", loaded[0][2])
+            self.assertEqual(loaded[1][2], "spectacle --region")
 
     def test_portal_actions_are_separate_and_custom_commands_stay(self):
         for action_id, mode in actions.PORTAL_SCREENSHOT_MODES.items():
@@ -69,6 +109,18 @@ class ScreenshotOutputTest(unittest.TestCase):
         self.assertFalse(portal.valid_png(PNG[:-8] + b"partial"))
         moment = __import__("datetime").datetime(2026, 12, 1, 13, 45, 0)
         self.assertEqual(portal.suggested_name(moment), "Screenshot_2026-12-01_13-45-00.png")
+
+    def test_unreadable_screenshot_is_not_reported_as_a_cancel(self):
+        self.assertEqual(portal.screenshot_status(0, "document portal denied"), 5)
+        self.assertEqual(portal.screenshot_status(1), 1)
+        self.assertEqual(portal.screenshot_status(2), 2)
+        self.assertEqual(portal.screenshot_status(9), 2)
+        with patch.object(portal, "capture_png", return_value=(5, None)), \
+                patch.object(portal, "deliver") as deliver, \
+                patch.object(portal, "notify") as notify:
+            self.assertEqual(portal.run(["--output", "clipboard"]), 1)
+        deliver.assert_not_called()
+        notify.assert_called_once()
 
     def test_clipboard_holder_outlives_the_caller(self):
         with tempfile.TemporaryDirectory() as tmp:
