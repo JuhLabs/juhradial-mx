@@ -67,7 +67,7 @@ bash "$(flatpak info --show-location org.juhlabs.JuhRadialMX)/files/share/juhrad
 
 From a source checkout: `bash packaging/flatpak/host-setup.sh` (add `--dry-run` to print the steps first; the script needs bash). It installs `60-ydotool-uinput.rules`, `70-juhradialmx-uaccess.rules` and `99-juhradialmx.rules` into `/etc/udev/rules.d`, loads `uinput` now and at boot, and reloads udev. Reconnect the mouse, or log out and in.
 
-Adding you to the `input` group is opt-in: `--with-input-group`. The `70-` uaccess rule already gives the logged-in user access to Logitech devices, so most people do not need it; members of `input` can read every keyboard on the machine. The script installs the rules from the Flatpak's app directory, so run `--dry-run` first and read what it will copy.
+Adding you to the `input` group is opt-in: `--with-input-group`. The `70-` uaccess rule already gives the logged-in user access to Logitech devices, so most people do not need it; members of `input` can read every keyboard on the machine. The script installs the rules from the Flatpak's app directory, which your own processes can write to, so it prints the SHA-256 of each file before copying; run `--dry-run` first and read what it will copy. `--uninstall` removes the rules and the `uinput` autoload again (it does not touch group membership).
 
 On image-based systems (Bazzite, Silverblue) `/etc/udev/rules.d` and `/etc/modules-load.d` are writable and survive updates; `usermod -aG input` (with `--with-input-group`) may need the group entry copied from `/usr/lib/group` first, which `install.sh` handles and this script does not.
 

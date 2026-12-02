@@ -876,7 +876,8 @@ DEFAULT_CONFIG = {
     "buttons": {k: d for (k, _l, d) in BUTTON_SLOTS},
     # Start at Login defaults on (the installer writes the autostart entry).
     "app": {"start_at_login": not bool(os.environ.get("FLATPAK_ID")), "show_tray_icon": True, "suggest_profiles": True,
-            "check_updates": True},
+            # Off in the Flatpak: updates come from the repository it was installed from.
+            "check_updates": not bool(os.environ.get("FLATPAK_ID"))},
     # wheel "" is the overlay no-op (falsy in _config_wheel_key), so a merged
     # default never overrides the theme-derived wheel for existing users.
     "radial": {"minimal_mode": False, "wheel": "", "click_outside_closes": True},
@@ -5875,7 +5876,7 @@ class Backend(QObject):
         """Ask GitHub for the latest release. Only this one request is made,
         only when app.check_updates is on (or Check now was pressed), and at
         most once a day; nothing about this machine is sent."""
-        if not force and not self.get("app.check_updates", True):
+        if not force and not self.get("app.check_updates", not os.environ.get("FLATPAK_ID")):
             return
         if not force and time.time() - float(self._update.get("checked") or 0) < UPDATE_INTERVAL_S:
             return

@@ -14,6 +14,8 @@
 #   --dry-run     print what would be done, change nothing
 #   --with-input-group
 #                 also add your user to the "input" group (off by default, see below)
+#   --uninstall   remove what this script installed (rules, uinput autoload); group
+#                 membership is left alone
 #   --rules DIR   take the udev rules from DIR instead of auto-detecting them
 
 set -eu
@@ -21,10 +23,12 @@ set -eu
 dry=0
 rules_dir=""
 with_input_group=0
+uninstall=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run) dry=1 ;;
         --with-input-group) with_input_group=1 ;;
+        --uninstall) uninstall=1 ;;
         --rules) rules_dir="${2:?--rules needs a directory}"; shift ;;
         -h|--help) sed -n '2,/^set -eu/p' "$0" | sed '$d;s/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -35,6 +39,29 @@ done
 if [ -n "${FLATPAK_ID:-}" ]; then
     echo "This runs on the host, not inside the Flatpak sandbox." >&2
     exit 1
+fi
+
+run() {
+    if [ "$dry" = 1 ]; then
+        echo "+ $*"
+    else
+        "$@"
+    fi
+}
+priv=""
+[ "$(id -u)" = 0 ] || priv="sudo"
+
+user="${SUDO_USER:-${USER:-$(id -un)}}"
+
+if [ "$uninstall" = 1 ]; then
+    for rule in 60-ydotool-uinput.rules 70-juhradialmx-uaccess.rules 99-juhradialmx.rules; do
+        run $priv rm -f "/etc/udev/rules.d/$rule"
+    done
+    run $priv rm -f /etc/modules-load.d/juhradial-uinput.conf
+    run $priv udevadm control --reload-rules
+    run $priv udevadm trigger --action=add --subsystem-match=hidraw --subsystem-match=input --subsystem-match=misc
+    echo "Removed the JuhRadial MX udev rules and the uinput autoload. If you used --with-input-group, leave the group yourself: sudo gpasswd -d $user input"
+    exit 0
 fi
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -51,17 +78,12 @@ if [ -z "$rules_dir" ] || [ ! -f "$rules_dir/99-juhradialmx.rules" ]; then
     exit 1
 fi
 
-run() {
-    if [ "$dry" = 1 ]; then
-        echo "+ $*"
-    else
-        "$@"
-    fi
-}
-priv=""
-[ "$(id -u)" = 0 ] || priv="sudo"
 
-user="${SUDO_USER:-${USER:-$(id -un)}}"
+# Show exactly what is about to be installed as root: the rules come from the
+# app directory, which your own processes can write to.
+for rule in 60-ydotool-uinput.rules 70-juhradialmx-uaccess.rules 99-juhradialmx.rules; do
+    printf '%s  %s\n' "$(sha256sum "$rules_dir/$rule" | cut -d' ' -f1)" "$rules_dir/$rule"
+done
 
 for rule in 60-ydotool-uinput.rules 70-juhradialmx-uaccess.rules 99-juhradialmx.rules; do
     run $priv install -Dm644 "$rules_dir/$rule" "/etc/udev/rules.d/$rule"

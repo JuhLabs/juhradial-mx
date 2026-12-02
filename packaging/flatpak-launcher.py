@@ -27,19 +27,29 @@ lock = (runtime / 'supervisor.lock').open('w')
 try:
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 except BlockingIOError:
+    def send(command):
+        # The first instance holds the lock before it binds the socket, and a
+        # crashed one can leave a stale socket file: retry briefly, then say so.
+        deadline = time.monotonic() + 3
+        while True:
+            try:
+                with socket.socket(socket.AF_UNIX) as client:
+                    client.settimeout(3)
+                    client.connect(str(control_path))
+                    client.sendall(command.encode())
+                return
+            except OSError as error:
+                if time.monotonic() >= deadline:
+                    sys.exit('JuhRadial MX is starting or not responding (' + str(error) + '); try again in a moment.')
+                time.sleep(.2)
+
     for command in ('restart-daemon', 'restart-overlay', 'quit'):
         if '--' + command in sys.argv:
-            with socket.socket(socket.AF_UNIX) as client:
-                client.settimeout(3)
-                client.connect(str(control_path))
-                client.sendall(command.encode())
+            send(command)
             sys.exit(0)
     if '--background' in sys.argv:
         sys.exit(0)
-    with socket.socket(socket.AF_UNIX) as client:
-        client.settimeout(3)
-        client.connect(str(control_path))
-        client.sendall(b'settings')
+    send('settings')
     sys.exit(0)
 
 if '--quit' in sys.argv:
@@ -47,10 +57,13 @@ if '--quit' in sys.argv:
 
 # Do not mix a native installation's daemon with this app's private config.
 for name in ('org.kde.juhradialmx', 'org.kde.juhradialmx.overlay'):
-    check = subprocess.run(['dbus-send', '--session', '--print-reply',
-                            '--dest=org.freedesktop.DBus', '/org/freedesktop/DBus',
-                            'org.freedesktop.DBus.NameHasOwner', 'string:' + name],
-                           capture_output=True, text=True, timeout=3)
+    try:
+        check = subprocess.run(['dbus-send', '--session', '--print-reply',
+                                '--dest=org.freedesktop.DBus', '/org/freedesktop/DBus',
+                                'org.freedesktop.DBus.NameHasOwner', 'string:' + name],
+                               capture_output=True, text=True, timeout=3)
+    except subprocess.TimeoutExpired:
+        sys.exit('Session bus did not answer; is a desktop session running?')
     if check.returncode or 'boolean true' in check.stdout:
         sys.exit('Session bus unavailable or another JuhRadial instance is running: ' + name)
 
@@ -59,7 +72,7 @@ control = socket.socket(socket.AF_UNIX)
 control.bind(str(control_path))
 os.chmod(control_path, 0o600)
 control.listen(4)
-control.settimeout(.2)
+control.settimeout(1)
 children = []
 stopping = False
 
@@ -107,8 +120,12 @@ overlay = launch(overlay_command)
 if not any(arg in sys.argv for arg in ('--background', '--restart-daemon', '--restart-overlay')):
     launch(settings + sys.argv[1:])
 try:
-    failures = 0
-    while not stopping and overlay.poll() is None:
+    # A process that ran for a minute counts as healthy again, so only a
+    # crash loop stops the app, not three crashes spread over weeks.
+    STABLE_S = 60
+    failures = overlay_failures = 0
+    daemon_started = overlay_started = time.monotonic()
+    while not stopping:
         try:
             client, _ = control.accept()
         except socket.timeout:
@@ -127,11 +144,16 @@ try:
             elif command == 'restart-overlay':
                 terminate(overlay)
                 overlay = launch(overlay_command)
+                overlay_started = time.monotonic()
+                overlay_failures = 0
             elif command == 'restart-daemon':
                 terminate(daemon)
                 daemon = launch(daemon_command)
+                daemon_started = time.monotonic()
                 failures = 0
         if daemon.poll() is not None:
+            if time.monotonic() - daemon_started > STABLE_S:
+                failures = 0
             if daemon.returncode == 0 or failures >= 3:
                 print('Daemon stopped or repeatedly failed; stopping bundled processes', flush=True)
                 break
@@ -140,6 +162,18 @@ try:
             time.sleep(1)
             if not stopping:
                 daemon = launch(daemon_command)
+                daemon_started = time.monotonic()
+        if overlay.poll() is not None and not stopping:
+            if time.monotonic() - overlay_started > STABLE_S:
+                overlay_failures = 0
+            if overlay.returncode == 0 or overlay_failures >= 3:
+                print('Overlay stopped or repeatedly failed; stopping bundled processes', flush=True)
+                break
+            overlay_failures += 1
+            print(f'Overlay exited ({overlay.returncode}); restarting', flush=True)
+            time.sleep(1)
+            overlay = launch(overlay_command)
+            overlay_started = time.monotonic()
 finally:
     for child in children:
         terminate(child)
