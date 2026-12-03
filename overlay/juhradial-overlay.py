@@ -75,7 +75,6 @@ if _LAYER_SHELL is not None:
     os.environ["QT_QPA_PLATFORM"] = "wayland;offscreen"
 
 import math
-import shlex
 import subprocess
 from pathlib import Path
 
@@ -1103,13 +1102,7 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
 
         try:
             if cmd_type == "exec":
-                try:
-                    cmd_args = shlex.split(cmd)
-                    subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                    )
-                except ValueError as e:
-                    print(f"Invalid command syntax: {cmd} - {e}")
+                overlay_actions.launch_configured_command(cmd)
             elif cmd_type == "url":
                 if cmd.startswith("-"):
                     print(f"Invalid URL (starts with -): {cmd}")
@@ -1167,13 +1160,7 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
 
         try:
             if cmd_type == "exec":
-                try:
-                    cmd_args = shlex.split(cmd)
-                    subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                    )
-                except ValueError as e:
-                    print(f"Invalid command syntax: {cmd} - {e}")
+                overlay_actions.launch_configured_command(cmd)
             elif cmd_type == "url":
                 if cmd.startswith("-"):
                     print(f"Invalid URL (starts with -): {cmd}")

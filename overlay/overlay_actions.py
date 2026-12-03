@@ -516,10 +516,10 @@ ICON_NAME_MAP = {
 # CONFIG LOADING
 # =============================================================================
 
-# Only unadorned built-in commands are adapted. Arguments, absolute paths and
-# custom scripts belong to the user and must keep their original semantics.
-# An installed screenshot tool stays native. A missing built-in preset can
-# fall back to another installed tool or the clipboard portal action.
+# The original Screenshot action keeps the configured command, including its
+# arguments, even when that program is missing. It is never replaced by
+# another tool, another preset, or a portal action. The three portal actions
+# below are separate ids and are the only path to portal_screenshot.py.
 PORTAL_SCREENSHOT_MODES = {
     "screenshot_portal_clipboard": "clipboard",
     "screenshot_portal_save": "save",
@@ -528,49 +528,24 @@ PORTAL_SCREENSHOT_MODES = {
 
 
 def resolve_screenshot_command(configured_cmd: str) -> str:
-    """Keep an installed screenshot tool. A missing built-in preset can fall back.
-
-    Custom commands, including arguments and absolute paths, stay as written.
-    An installed program is not replaced by the portal. The fallback is only
-    for the four desktop presets when that program is absent: the desktop's
-    own tool, then any other installed tool, then the clipboard portal action.
-    """
-    import importlib.util
-    import shutil
-
-    presets = {
-        "spectacle": "spectacle",
-        "gnome-screenshot --interactive": "gnome-screenshot",
-        "cosmic-screenshot": "cosmic-screenshot",
-        "flameshot gui": "flameshot",
-    }
-    configured = configured_cmd.strip()
-    binary = presets.get(configured)
-    if binary is None or shutil.which(binary):
-        return configured_cmd
-
-    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
-    ordered = []
-    if "gnome" in desktop:
-        ordered.append(("gnome-screenshot", "gnome-screenshot --interactive"))
-    if "cosmic" in desktop:
-        ordered.append(("cosmic-screenshot", "cosmic-screenshot"))
-    ordered.extend((
-        ("gnome-screenshot", "gnome-screenshot --interactive"),
-        ("flameshot", "flameshot gui"),
-        ("spectacle", "spectacle"),
-        ("cosmic-screenshot", "cosmic-screenshot"),
-    ))
-    seen = set()
-    for name, command in ordered:
-        if name in seen or name == binary:
-            continue
-        seen.add(name)
-        if shutil.which(name):
-            return command
-    if importlib.util.find_spec("gi") is not None:
-        return portal_screenshot_invocation("clipboard")
+    """Return the saved Screenshot command without choosing a substitute."""
     return configured_cmd
+
+
+def launch_configured_command(command: str) -> bool:
+    """Start the saved command exactly. A failure does not select another action."""
+    import shlex
+
+    try:
+        argv = shlex.split(command)
+        subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except ValueError as exc:
+        print(f"Invalid command syntax: {command} - {exc}")
+        return False
+    except OSError as exc:
+        print(f"Error executing action: {exc}")
+        return False
+    return True
 
 
 def portal_screenshot_invocation(mode: str) -> str:

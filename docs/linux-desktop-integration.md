@@ -2,8 +2,9 @@
 
 This work is independent of distribution and package format. It changes no
 manifests, installers, service units or package permissions, and adds no runtime
-dependency. PyGObject was already used by the screenshot helper; it remains
-optional for desktop actions because native commands are fallback options.
+dependency. PyGObject was already used by the screenshot helper. The original
+Screenshot action does not use it, and the Files action can still fall back
+without it.
 
 ## Configuration and data
 
@@ -31,16 +32,24 @@ remain isolated. Keep the GUI, overlay and daemon in the same environment.
 
 ## Screenshots
 
-The original Screenshot action (`screenshot`) still launches the configured
-desktop tool. On KDE that default is `spectacle`. GNOME, COSMIC and generic
-defaults remain `gnome-screenshot --interactive`, `cosmic-screenshot` and
-`flameshot gui`. If one of those four presets is saved but its program is not
-installed, the slice uses another installed screenshot tool, and otherwise the
-clipboard portal action. A saved custom command, including one with arguments
-or an absolute path, is left unchanged, and an installed program is not
-replaced. Choosing Screenshot does not open the Screenshot portal when the
-configured tool is present. Existing button assignments, radial slices and
-application profiles do not need a migration.
+The original Screenshot action (`screenshot`) launches its configured command
+unchanged, including when that program is not on `PATH`. On KDE the default
+command is `spectacle`. GNOME, COSMIC and generic defaults remain
+`gnome-screenshot --interactive`, `cosmic-screenshot` and `flameshot gui`.
+Those defaults are only the text stored when a desktop preset is chosen. At
+execution, a missing program is not replaced by another installed screenshot
+tool, a different preset, or a portal action. Arguments and absolute paths
+stay as saved, and the configuration file is not rewritten. If the command
+cannot start, or the operating system denies it, the normal command-launch
+error is reported and no other action runs.
+
+A sandbox `PATH` that does not contain a host-installed tool does not change
+the command. It still reaches the process launcher. This branch adds no host
+permission. A packaging dispatcher, when the package has one, has to receive
+that same command.
+
+Choosing Screenshot does not open the Screenshot portal. Existing button
+assignments, radial slices and application profiles do not need a migration.
 
 Three separate actions use
 [org.freedesktop.portal.Screenshot](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html).
