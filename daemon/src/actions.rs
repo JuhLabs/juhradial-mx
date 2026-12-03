@@ -1197,6 +1197,58 @@ pub fn click_mouse_button(button: MouseButton) -> Result<(), ActionError> {
 /// Execute a button action directly.
 /// Returns Ok(true) if the action was handled, Ok(false) if it should use the
 /// radial menu flow (caller handles ShowMenu/HideMenu).
+fn portal_screenshot_candidates() -> Vec<std::path::PathBuf> {
+    let mut paths = Vec::new();
+    if let Ok(share) = std::env::var("JUHRADIAL_SHARE") {
+        paths.push(std::path::PathBuf::from(share).join("portal_screenshot.py"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            paths.push(dir.join("../share/juhradial/portal_screenshot.py"));
+        }
+    }
+    paths.extend([
+        std::path::PathBuf::from("/app/share/juhradial/portal_screenshot.py"),
+        std::path::PathBuf::from("/usr/share/juhradial/portal_screenshot.py"),
+        std::path::PathBuf::from("/usr/local/share/juhradial/portal_screenshot.py"),
+    ]);
+    // Debug builds, including `cargo test`, prefer the source tree.
+    #[cfg(debug_assertions)]
+    paths.insert(
+        0,
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../overlay/portal_screenshot.py"),
+    );
+    paths
+}
+
+fn portal_screenshot_helper() -> Option<std::path::PathBuf> {
+    portal_screenshot_candidates()
+        .into_iter()
+        .find(|path| path.is_file())
+}
+
+fn screenshot_portal_mode(action: ButtonAction) -> Option<&'static str> {
+    match action {
+        ButtonAction::ScreenshotPortalClipboard => Some("clipboard"),
+        ButtonAction::ScreenshotPortalSave => Some("save"),
+        ButtonAction::ScreenshotPortalBoth => Some("both"),
+        _ => None,
+    }
+}
+
+async fn execute_screenshot_portal(action: ButtonAction) -> Result<(), ActionError> {
+    let mode = screenshot_portal_mode(action).expect("screenshot portal action");
+    let Some(helper) = portal_screenshot_helper() else {
+        return Err(ActionError::ExecutionFailed(
+            "Screenshot portal helper is not installed".into(),
+        ));
+    };
+    let helper = helper.to_string_lossy().to_string();
+    spawn_for_user("python3", &[&helper, "--output", mode]).map_err(|error| {
+        ActionError::ExecutionFailed(format!("Screenshot portal failed to start: {error}"))
+    })
+}
+
 pub async fn execute_button_action(action: ButtonAction) -> Result<bool, ActionError> {
     match action {
         ButtonAction::RadialMenu => {
@@ -1278,6 +1330,13 @@ pub async fn execute_button_action(action: ButtonAction) -> Result<bool, ActionE
                 icon: None,
             })
             .await?;
+            Ok(true)
+        }
+        // Separate from ButtonAction::Screenshot, which still sends Print.
+        ButtonAction::ScreenshotPortalClipboard
+        | ButtonAction::ScreenshotPortalSave
+        | ButtonAction::ScreenshotPortalBoth => {
+            execute_screenshot_portal(action).await?;
             Ok(true)
         }
         // All other actions map to keyboard shortcuts
@@ -1534,6 +1593,9 @@ fn button_action_to_shortcut(action: ButtonAction) -> Option<&'static str> {
         ButtonAction::Undo => Some("ctrl+z"),
         ButtonAction::Redo => Some("ctrl+shift+z"),
         ButtonAction::Screenshot => Some("Print"),
+        ButtonAction::ScreenshotPortalClipboard
+        | ButtonAction::ScreenshotPortalSave
+        | ButtonAction::ScreenshotPortalBoth => None,
         ButtonAction::VolumeUp => Some("XF86AudioRaiseVolume"),
         ButtonAction::VolumeDown => Some("XF86AudioLowerVolume"),
         ButtonAction::PlayPause => Some("XF86AudioPlay"),
@@ -1592,6 +1654,10 @@ mod tests {
 
     #[test]
     fn new_vocabulary_shortcuts() {
+        assert_eq!(button_action_to_shortcut(ButtonAction::Screenshot), Some("Print"));
+        assert_eq!(button_action_to_shortcut(ButtonAction::ScreenshotPortalClipboard), None);
+        assert_eq!(button_action_to_shortcut(ButtonAction::ScreenshotPortalSave), None);
+        assert_eq!(button_action_to_shortcut(ButtonAction::ScreenshotPortalBoth), None);
         assert_eq!(button_action_to_shortcut(ButtonAction::TabReopen), Some("ctrl+shift+t"));
         assert_eq!(button_action_to_shortcut(ButtonAction::PageDown), Some("Page_Down"));
         for a in [ButtonAction::TabNext, ButtonAction::TabPrev, ButtonAction::TabClose,

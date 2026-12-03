@@ -196,6 +196,8 @@ def _write_config(home, slices, easy_switch=False):
 
 def test_load_actions_tracks_ids_and_icon_names(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", os.fspath(tmp_path))
+    monkeypatch.setattr(overlay_actions, "CONFIG_FILE", tmp_path / ".config/juhradial/config.json")
+    monkeypatch.setattr(overlay_actions, "PROFILES_FILE", tmp_path / ".config/juhradial/profiles.json")
     _write_config(tmp_path, [
         {"label": "Copy", "action_id": "copy", "type": "shortcut",
          "command": "ctrl+c", "color": "blue", "icon": "edit-copy-symbolic"},
@@ -210,6 +212,8 @@ def test_load_actions_tracks_ids_and_icon_names(tmp_path, monkeypatch):
 
 def test_easy_switch_slot_maps_to_its_own_button_and_glyph(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", os.fspath(tmp_path))
+    monkeypatch.setattr(overlay_actions, "CONFIG_FILE", tmp_path / ".config/juhradial/config.json")
+    monkeypatch.setattr(overlay_actions, "PROFILES_FILE", tmp_path / ".config/juhradial/profiles.json")
     slices = [{"label": f"S{i}", "action_id": "files", "type": "exec",
                "command": "x", "color": "teal", "icon": "folder-symbolic"} for i in range(8)]
     _write_config(tmp_path, slices, easy_switch=True)
@@ -222,8 +226,12 @@ def test_easy_switch_slot_maps_to_its_own_button_and_glyph(tmp_path, monkeypatch
 
 def test_missing_config_resets_to_defaults(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", os.fspath(tmp_path))
+    monkeypatch.setattr(overlay_actions, "CONFIG_FILE", tmp_path / ".config/juhradial/config.json")
+    monkeypatch.setattr(overlay_actions, "PROFILES_FILE", tmp_path / ".config/juhradial/profiles.json")
     monkeypatch.setattr(overlay_actions, "ACTION_IDS", ["stale"])
-    assert overlay_actions.load_actions_from_config() == overlay_actions.DEFAULT_ACTIONS
+    actions = overlay_actions.load_actions_from_config()
+    assert actions == overlay_actions.resolved_default_actions()
+    assert [a[:2] + a[3:] for a in actions] == [a[:2] + a[3:] for a in overlay_actions.DEFAULT_ACTIONS]
     assert overlay_actions.ACTION_IDS == overlay_actions.DEFAULT_ACTION_IDS
     assert overlay_actions.ACTION_ICON_NAMES == overlay_actions.DEFAULT_ACTION_ICON_NAMES
 

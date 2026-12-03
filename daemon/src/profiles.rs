@@ -266,20 +266,11 @@ pub mod direction {
 
 /// Get the config directory path (~/.config/juhradial/) (Story 3.1: Task 2.1, 2.3)
 ///
-/// Respects XDG_CONFIG_HOME if set, otherwise uses ~/.config/
+/// Uses the same absolute-XDG validation as config.json. Empty or relative
+/// XDG_CONFIG_HOME values fall back to ~/.config/.
 pub fn get_config_dir() -> PathBuf {
-    // Check XDG_CONFIG_HOME first (Task 2.3)
-    if let Ok(xdg_config) = std::env::var("XDG_CONFIG_HOME") {
-        return PathBuf::from(xdg_config).join(CONFIG_DIR_NAME);
-    }
-
-    // Fall back to ~/.config/
-    if let Some(home) = std::env::var_os("HOME") {
-        return PathBuf::from(home).join(".config").join(CONFIG_DIR_NAME);
-    }
-
-    // Last resort fallback
-    PathBuf::from(".config").join(CONFIG_DIR_NAME)
+    crate::config::Config::default_config_dir()
+        .unwrap_or_else(|| PathBuf::from(".config").join(CONFIG_DIR_NAME))
 }
 
 /// Get the profiles.json file path (Story 3.1: Task 2.2)
@@ -1047,6 +1038,47 @@ mod tests {
 
         let err = ProfileError::ValidationError("invalid".to_string());
         assert!(format!("{}", err).contains("invalid"));
+    }
+
+    #[test]
+    fn config_and_profiles_agree_for_all_xdg_values() {
+        let home = tempfile::tempdir().expect("temp home");
+        let custom = home.path().join("custom config");
+        for value in [None, Some(""), Some("relative"), custom.to_str()] {
+            let expected = match value {
+                Some(path) if std::path::Path::new(path).is_absolute() => PathBuf::from(path),
+                _ => home.path().join(".config"),
+            }
+            .join("juhradial");
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            child
+                .args(["--exact", "profiles::tests::xdg_paths_probe", "--nocapture"])
+                .env("HOME", home.path())
+                .env("JUH_TEST_EXPECT_CONFIG", &expected)
+                .env_remove("XDG_CONFIG_HOME");
+            if let Some(value) = value {
+                child.env("XDG_CONFIG_HOME", value);
+            }
+            let output = child.output().expect("xdg probe");
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success() && stdout.contains("xdg_paths_probe"),
+                "XDG_CONFIG_HOME={value:?}: {stdout} {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+        assert_eq!(std::fs::read_dir(home.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn xdg_paths_probe() {
+        let Ok(expected) = std::env::var("JUH_TEST_EXPECT_CONFIG") else {
+            return;
+        };
+        let expected = PathBuf::from(expected);
+        assert_eq!(get_config_dir(), expected);
+        assert_eq!(crate::config::Config::default_config_dir(), Some(expected.clone()));
+        assert_eq!(get_profiles_path(), expected.join("profiles.json"));
     }
 
     // Note: This test modifies environment variables.

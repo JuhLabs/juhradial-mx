@@ -270,6 +270,12 @@ pub enum ButtonAction {
     Undo,
     Redo,
     Screenshot,
+    /// Interactive Screenshot portal: copy the image to the clipboard.
+    ScreenshotPortalClipboard,
+    /// Interactive Screenshot portal: write the image through SaveFile.
+    ScreenshotPortalSave,
+    /// Capture once, copy it, then offer SaveFile. Cancelling the save keeps the copy.
+    ScreenshotPortalBoth,
     Smartshift,
     ScrollLeftRight,
     VolumeUp,
@@ -332,6 +338,9 @@ impl std::fmt::Display for ButtonAction {
             ButtonAction::Undo => write!(f, "undo"),
             ButtonAction::Redo => write!(f, "redo"),
             ButtonAction::Screenshot => write!(f, "screenshot"),
+            ButtonAction::ScreenshotPortalClipboard => write!(f, "screenshot_portal_clipboard"),
+            ButtonAction::ScreenshotPortalSave => write!(f, "screenshot_portal_save"),
+            ButtonAction::ScreenshotPortalBoth => write!(f, "screenshot_portal_both"),
             ButtonAction::Smartshift => write!(f, "smartshift"),
             ButtonAction::ScrollLeftRight => write!(f, "scroll_left_right"),
             ButtonAction::VolumeUp => write!(f, "volume_up"),
@@ -1706,6 +1715,9 @@ mod tests {
             ("\"undo\"", ButtonAction::Undo),
             ("\"redo\"", ButtonAction::Redo),
             ("\"screenshot\"", ButtonAction::Screenshot),
+            ("\"screenshot_portal_clipboard\"", ButtonAction::ScreenshotPortalClipboard),
+            ("\"screenshot_portal_save\"", ButtonAction::ScreenshotPortalSave),
+            ("\"screenshot_portal_both\"", ButtonAction::ScreenshotPortalBoth),
             ("\"smartshift\"", ButtonAction::Smartshift),
             ("\"scroll_left_right\"", ButtonAction::ScrollLeftRight),
             ("\"volume_up\"", ButtonAction::VolumeUp),
