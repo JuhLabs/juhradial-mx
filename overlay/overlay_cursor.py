@@ -739,6 +739,60 @@ def get_cursor_position_qt():
     return None
 
 
+def _snap_to_screen_edge(x, y, rects):
+    """`(x, y)` moved onto the first of `rects` (x, y, width, height) it lies
+    at most one pixel outside of, or None."""
+    for rx, ry, rw, rh in rects:
+        sx = min(max(x, rx), rx + rw - 1)
+        sy = min(max(y, ry), ry + rh - 1)
+        if abs(sx - x) <= 1 and abs(sy - y) <= 1:
+            return (sx, sy)
+    return None
+
+
+def _qt_cursor_at_screen_edge():
+    """QCursor.pos() moved back onto its screen when it lies one pixel past
+    the edge, else None.
+
+    Qt divides the native position by the devicePixelRatio and rounds half
+    up, so the last native pixel of a screen (a pointer pushed against its
+    right or bottom edge) reads as one past that screen: 3839 on a 3840-wide
+    screen at ratio 2 reads as 1920 of 0..1919. get_cursor_position_qt()
+    rejects such a point as outside every screen.
+    """
+    try:
+        from PyQt6.QtGui import QCursor
+        from PyQt6.QtWidgets import QApplication
+
+        app = QApplication.instance()
+        qpos = QCursor.pos()
+        if not app or (qpos.x() == 0 and qpos.y() == 0):
+            return None
+        rects = []
+        for screen in app.screens():
+            geom = screen.geometry()
+            rects.append((geom.x(), geom.y(), geom.width(), geom.height()))
+        return _snap_to_screen_edge(qpos.x(), qpos.y(), rects)
+    except (ImportError, AttributeError, RuntimeError):
+        return None
+
+
+def get_cursor_position_for_move():
+    """The pointer for placing the menu on a session whose X pointer is live
+    (native X11, or a Wayland compositor whose XWayland tracks it).
+
+    Read through Qt first: on the xcb platform QCursor.pos() is the same live
+    X pointer, already in the space QWidget.move() takes. With a
+    devicePixelRatio above 1 Qt keeps each screen's native origin but gives
+    it a smaller size, so the raw XQueryPointer position is right only in a
+    monitor's top-left corner and the menu opened at
+    origin + dpr * (cursor - origin) (issue #224, Cinnamon on X11 at 200%).
+    At 100% both readings are the same point. The raw reading stays as the
+    fallback for when Qt has no answer.
+    """
+    return get_cursor_position_qt() or _qt_cursor_at_screen_edge() or get_cursor_position_xwayland()
+
+
 # =============================================================================
 # CURSOR WARPING
 # =============================================================================
