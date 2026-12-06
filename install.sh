@@ -812,7 +812,10 @@ install_files() {
     $PRIV cp -r overlay/*.py $SHARE_DIR/
     log_success "Overlay scripts"
 
-    # Install flow module (subdirectory)
+    # Install flow module (subdirectory). Replaced, not copied over: onto an
+    # existing directory `cp -r` puts the new files in flow/flow and leaves the
+    # module of the first install in place.
+    $PRIV rm -rf "$SHARE_DIR/flow"
     $PRIV cp -r overlay/flow $SHARE_DIR/flow
     log_success "Flow module"
 
@@ -1033,6 +1036,60 @@ enable_service() {
         systemctl --user start juhradialmx-daemon || log_warning "Failed to start service"
         log_success "Service enabled and started"
     fi
+}
+
+# An upgrade replaces the files under a running overlay, and the overlay keeps
+# the code it loaded at login, next to a daemon that was just restarted. Where
+# the desktop started it through its systemd autostart unit (Plasma, GNOME),
+# restarting that unit loads the new code with the session's own environment,
+# whatever shell this installer runs in. Anywhere else the overlay is left
+# alone and the user is told: starting it from here could put it on another
+# display, or tie it to this terminal.
+restart_overlay() {
+    [ "$INSTALL_MODE" = "upgrade" ] || return 0
+    local unit='app-juhradial\x2dmx@autostart.service'
+    pgrep -u "$(id -u)" -f -- "$SHARE_DIR/juhradial-overlay.py" > /dev/null 2>&1 || return 0
+    if command -v systemctl > /dev/null 2>&1 \
+        && systemctl --user is-active --quiet "$unit" 2> /dev/null \
+        && overlay_unit_holds_only_the_menu "$unit" \
+        && systemctl --user restart "$unit" 2> /dev/null; then
+        log_success "Radial menu restarted"
+        return 0
+    fi
+    log_warning "The radial menu still runs the old version: log out and back in to load the new one"
+}
+
+# Whether the overlay's autostart unit holds nothing but the menu: its
+# launcher, the overlay and the menu's own Python helpers (the layer-shell
+# host, Settings). A program started from the radial menu runs inside the same
+# unit, and restarting the unit would close it along with the old overlay.
+# Anything that cannot be told for sure counts as "something else".
+overlay_unit_holds_only_the_menu() {
+    local group dir pid program argument overlay=0
+    group="$(systemctl --user show -p ControlGroup --value "$1" 2> /dev/null)"
+    dir="${JUHRADIAL_CGROUP_ROOT:-/sys/fs/cgroup}$group"
+    [ -n "$group" ] && [ -r "$dir/cgroup.procs" ] || return 1
+    # Processes in a child group are not in this list.
+    for pid in "$dir"/*/; do
+        [ ! -d "$pid" ] || return 1
+    done
+    while read -r pid; do
+        read -r program argument _ <<< "$(ps -o args= -p "$pid" 2> /dev/null)"
+        case "$program" in
+            "") [ ! -e "/proc/$pid" ] || return 1 ;;  # ended since the list was read
+            "$BIN_DIR/juhradial-mx") ;;
+            sh | bash | */sh | */bash) [ "$argument" = "$BIN_DIR/juhradial-mx" ] || return 1 ;;
+            python* | */python*)
+                case "$argument" in
+                    "$SHARE_DIR/juhradial-overlay.py") overlay=1 ;;
+                    "$SHARE_DIR"/*.py) ;;
+                    *) return 1 ;;
+                esac
+                ;;
+            *) return 1 ;;
+        esac
+    done < "$dir/cgroup.procs"
+    [ "$overlay" = 1 ]
 }
 
 # ── GNOME extension ──────────────────────────────────────────────────
@@ -1272,6 +1329,7 @@ main() {
     install_files
     configure_desktop
     enable_service
+    restart_overlay
     print_success
 }
 
