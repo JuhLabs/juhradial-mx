@@ -238,20 +238,65 @@ where
 
 /// Shared, live "is KWin available?" flag. Cheap to clone (an `Arc`) and
 /// lock-free to read on the input hot path.
-#[derive(Clone, Default)]
-pub struct KWinAvailability(Arc<AtomicBool>);
+#[derive(Clone)]
+pub struct KWinAvailability(Arc<KWinState>);
+
+struct KWinState {
+    owned: AtomicBool,
+    /// How many times the watcher found KWin owning its name after an
+    /// ownership event: see [`KWinAvailability::arrivals`].
+    arrivals: tokio::sync::watch::Sender<u64>,
+    /// Held for the length of one script install: see
+    /// [`KWinAvailability::one_install_at_a_time`].
+    install: std::sync::Mutex<()>,
+}
 
 impl KWinAvailability {
     pub fn new() -> Self {
-        Self(Arc::new(AtomicBool::new(false)))
+        Self(Arc::new(KWinState {
+            owned: AtomicBool::new(false),
+            arrivals: tokio::sync::watch::channel(0).0,
+            install: std::sync::Mutex::new(()),
+        }))
     }
 
+    /// Record what an ownership query answered. The watcher asks once at
+    /// start and once per `NameOwnerChanged`, so every `true` is a KWin that
+    /// may be a new process: it counts as an arrival even when the flag was
+    /// already set (a restart whose drop and return were seen as one).
     pub fn set_owned(&self, owned: bool) {
-        self.0.store(owned, Ordering::Release);
+        self.0.owned.store(owned, Ordering::Release);
+        if owned {
+            self.0.arrivals.send_modify(|count| *count += 1);
+        }
     }
 
     pub fn is_owned(&self) -> bool {
-        self.0.load(Ordering::Acquire)
+        self.0.owned.load(Ordering::Acquire)
+    }
+
+    /// Changes each time KWin arrives on the bus: 0 until it was first seen.
+    /// For work that has to be done again for every KWin process, like
+    /// installing a script; the hot path reads [`is_owned`](Self::is_owned).
+    pub fn arrivals(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.0.arrivals.subscribe()
+    }
+
+    /// Run one script install while no other runs against this KWin. KWin
+    /// numbers a script by the length of its list, so a script loaded while
+    /// another of ours sits between its unload and its load is handed that
+    /// one's id. Once the other is unloaded, `Script<id>.run` for the first
+    /// finds no object, and the install is reported as failed although KWin
+    /// runs the script.
+    pub fn one_install_at_a_time<T>(&self, install: impl FnOnce() -> T) -> T {
+        let _held = self.0.install.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        install()
+    }
+}
+
+impl Default for KWinAvailability {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -365,5 +410,20 @@ mod tests {
         let b = a.clone();
         a.set_owned(true);
         assert!(b.is_owned());
+    }
+
+    #[test]
+    fn every_owned_answer_is_an_arrival() {
+        let a = KWinAvailability::new();
+        let arrivals = a.arrivals();
+        assert_eq!(*arrivals.borrow(), 0, "KWin not seen yet");
+        a.set_owned(true);
+        a.set_owned(false);
+        assert_eq!(*arrivals.borrow(), 1, "leaving is not an arrival");
+        // A restart whose drop and return both found the name owned again:
+        // the flag never changed, but it is a new KWin.
+        a.set_owned(true);
+        a.set_owned(true);
+        assert_eq!(*arrivals.borrow(), 3);
     }
 }

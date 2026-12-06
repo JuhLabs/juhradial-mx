@@ -1071,6 +1071,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // the desktop is known, then start both.
     {
         let watch_tx = active_window_tx.clone();
+        let kwin = kwin_context.availability.clone();
         tokio::spawn(async move {
             let started = Instant::now();
             // Started inside the session (not by systemd at default.target):
@@ -1103,7 +1104,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "Window tracking enabled for per-app hardware profiles"
             );
             // Monitor-switch haptic on KDE (X11 or Wayland): a persistent KWin
-            // script (installed once, like the active-window script) reports
+            // script (kept installed, like the active-window script) reports
             // screen crossings directly via TriggerHaptic - see
             // cursor::KWIN_CURSOR_SCREEN_SCRIPT for why this needs to be
             // KWin-native rather than the overlay's own ambient cursor poll
@@ -1111,19 +1112,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             // its own poll on all of KDE for this reason, so a failed install
             // here means no monitor-switch haptic at all on KDE.
             if desktop == "kde" {
-                tokio::spawn(async {
-                    let installed =
-                        tokio::task::spawn_blocking(juhradiald::cursor::watch_cursor_screen_kde)
-                            .await
-                            .unwrap_or(false);
-                    if installed {
-                        info!("KWin cursor-screen script installed (monitor-switch haptic)");
-                    } else {
-                        warn!("Failed to install KWin cursor-screen script; monitor-switch haptic inactive on KDE");
-                    }
-                });
+                let owned = kwin.clone();
+                tokio::spawn(juhradiald::window_tracker::keep_kwin_script_installed(
+                    kwin.clone(),
+                    juhradiald::cursor::watch_cursor_screen_kde,
+                    move |installed| {
+                        if installed {
+                            info!("KWin cursor-screen script installed (monitor-switch haptic)");
+                        } else if owned.is_owned() {
+                            warn!("Failed to install KWin cursor-screen script; monitor-switch haptic inactive on KDE");
+                        } else {
+                            info!("KWin has not been seen on the bus yet; its cursor-screen script is installed when it arrives");
+                        }
+                    },
+                ));
             }
-            tracker.watch(watch_tx).await;
+            tracker.watch(watch_tx, kwin).await;
         });
     }
 
