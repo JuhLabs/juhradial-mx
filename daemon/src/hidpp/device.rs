@@ -632,6 +632,96 @@ fn feature_id_reply_with_io(
     resp
 }
 
+/// The slots of a feature table whose IFeatureSet getCount answered `count`.
+/// The count leaves out the root feature in slot 0, so the last feature sits
+/// in slot `count` itself.
+fn feature_slots(count: u8) -> std::ops::RangeInclusive<u8> {
+    0..=count
+}
+
+/// One read of the device's feature table: `(slot, getFeatureId reply)` for
+/// every slot that answered. `count` is the device's getCount answer.
+fn feature_replies_with_io(
+    io: &mut impl ButtonDivertIo,
+    feature_set_index: u8,
+    count: u8,
+    retry_delay: std::time::Duration,
+) -> Vec<(u8, Vec<u8>)> {
+    feature_slots(count)
+        .filter_map(|slot| {
+            let resp = feature_id_reply_with_io(io, feature_set_index, slot, retry_delay)?;
+            (resp.len() >= 6).then_some((slot, resp))
+        })
+        .collect()
+}
+
+/// The first feature a table read lists in two slots: `(feature id, first
+/// slot, second slot)`. A device lists each feature once, so a repeat means
+/// replies meant for another HID++ client on the same node (Solaar, a second
+/// daemon, a test run) were taken for ours: every process on a hidraw node
+/// sees every reply. A table built from such a read sends later requests to
+/// the wrong feature index.
+fn duplicate_feature(replies: &[(u8, Vec<u8>)]) -> Option<(u16, u8, u8)> {
+    let mut seen: std::collections::HashMap<u16, u8> = std::collections::HashMap::new();
+    for (slot, resp) in replies {
+        let feature_id = u16::from_be_bytes([resp[4], resp[5]]);
+        if let Some(first) = seen.insert(feature_id, *slot) {
+            return Some((feature_id, first, *slot));
+        }
+    }
+    None
+}
+
+/// The device's feature table, read a second time when the first read lists
+/// a feature twice. `None` when the second read lists one twice as well and
+/// differs from the first: the caller then leaves this connection attempt,
+/// and whatever it held before stays in use.
+///
+/// Stray replies do not land in the same slots twice, so two reads that agree
+/// slot for slot are what the device itself lists, and that table is used as
+/// it was before this check existed.
+fn consistent_feature_replies_with_io(
+    io: &mut impl ButtonDivertIo,
+    feature_set_index: u8,
+    count: u8,
+    retry_delay: std::time::Duration,
+) -> Option<Vec<(u8, Vec<u8>)>> {
+    let first_read = feature_replies_with_io(io, feature_set_index, count, retry_delay);
+    let Some((feature_id, first, second)) = duplicate_feature(&first_read) else {
+        return Some(first_read);
+    };
+    tracing::warn!(
+        feature_id = format!("0x{:04X}", feature_id),
+        first,
+        second,
+        "Feature table lists one feature in two slots (another HID++ client on this device?); reading it again"
+    );
+    let replies = feature_replies_with_io(io, feature_set_index, count, retry_delay);
+    let Some((feature_id, first, second)) = duplicate_feature(&replies) else {
+        return Some(replies);
+    };
+    let same_table = replies.len() == first_read.len()
+        && replies.iter().zip(&first_read).all(|((slot, resp), (first_slot, first_resp))| {
+            slot == first_slot && resp[4..6] == first_resp[4..6]
+        });
+    if same_table {
+        tracing::warn!(
+            feature_id = format!("0x{:04X}", feature_id),
+            first,
+            second,
+            "Both reads of the feature table agree; the device lists this feature twice, using its table as read"
+        );
+        return Some(replies);
+    }
+    tracing::error!(
+        feature_id = format!("0x{:04X}", feature_id),
+        first,
+        second,
+        "Feature table is still inconsistent; not connecting on this attempt, the previous state stays in use"
+    );
+    None
+}
+
 fn set_button_diverts_with_io(
     io: &mut impl ButtonDivertIo,
     feature_index: u8,
@@ -928,7 +1018,9 @@ impl HidppDevice {
                 }
 
                 // Enumerate features and check for haptic support
-                hidpp.enumerate_features();
+                if !hidpp.enumerate_features() {
+                    continue;
+                }
 
                 // Skip devices that aren't a mouse
                 // Use DPI support (0x2201) as the filter - only mice have DPI,
@@ -1298,7 +1390,9 @@ impl HidppDevice {
                     continue;
                 }
 
-                hidpp.enumerate_features();
+                if !hidpp.enumerate_features() {
+                    continue;
+                }
 
                 // Keyboard signature: HID++ 2.0, battery present, NO DPI sensor.
                 // (Mice report DPI 0x2201; keyboards never do, same heuristic the
@@ -1687,34 +1781,45 @@ impl HidppDevice {
         false
     }
 
-    /// Enumerate device features and build feature table
+    /// Enumerate device features and build feature table. `false` when the
+    /// table could not be read consistently: nothing was built, and the caller
+    /// must not use this handle.
     ///
     /// # SAFETY
     ///
     /// This method only READS feature information - it does NOT use
     /// any blocklisted features. Blocklisted features are logged for
     /// audit purposes but never stored for use.
-    fn enumerate_features(&mut self) {
+    fn enumerate_features(&mut self) -> bool {
         // First, get the feature index for IFeatureSet (0x0001)
         let feature_set_index = match self.get_feature_index(features::I_FEATURE_SET) {
             Some(idx) => idx,
             None => {
                 tracing::debug!("Device does not support IFeatureSet");
-                return;
+                return true;
             }
         };
 
         // Get feature count (function 0x00 of IFeatureSet)
         let feature_count = match self.hidpp_request(feature_set_index, 0x00, &[]) {
             Some(resp) if resp.len() >= 5 => resp[4],
-            _ => return,
+            _ => return true,
         };
 
         tracing::debug!(count = feature_count, "Enumerating device features");
 
-        // Enumerate each feature (function 0x01 of IFeatureSet)
-        for i in 0..feature_count {
-            if let Some(resp) = self.get_feature_id_reply(feature_set_index, i) {
+        // Read the whole table first (function 0x01 of IFeatureSet, once per
+        // slot), so a read that another HID++ client disturbed is noticed
+        // before any of it is used.
+        let Some(replies) =
+            consistent_feature_replies_with_io(self, feature_set_index, feature_count, FEATURE_ID_RETRY_DELAY)
+        else {
+            return false;
+        };
+        let mut replies: std::collections::HashMap<u8, Vec<u8>> = replies.into_iter().collect();
+
+        for i in feature_slots(feature_count) {
+            if let Some(resp) = replies.remove(&i) {
                 if resp.len() < 6 {
                     continue;
                 }
@@ -1865,6 +1970,7 @@ impl HidppDevice {
             reprog_controls = self.reprog_controls_supported,
             "Feature enumeration complete (blocklisted features excluded)"
         );
+        true
     }
 
     /// REPROG_CONTROLS_V4 feature version (0 when unknown).
@@ -1879,12 +1985,6 @@ impl HidppDevice {
         let feature_index = self.reprog_controls_feature_index?;
         let resp = self.hidpp_request(feature_index, 0x02, &[(cid >> 8) as u8, (cid & 0xFF) as u8, 0])?;
         (resp.len() >= 7).then(|| resp[6] & 0x10 != 0)
-    }
-
-    /// IFeatureSet getFeatureId for slot `index`, asked twice before giving
-    /// up (see `feature_id_reply_with_io`).
-    fn get_feature_id_reply(&mut self, feature_set_index: u8, index: u8) -> Option<Vec<u8>> {
-        feature_id_reply_with_io(self, feature_set_index, index, FEATURE_ID_RETRY_DELAY)
     }
 
     /// Get the feature index for a given feature ID using IRoot
@@ -3354,6 +3454,103 @@ mod button_divert_tests {
             });
             self.long_responses.pop_front().flatten()
         }
+    }
+
+    // --- feature table read: a feature listed in two slots ---
+
+    fn feature_reply(feature_id: u16) -> Vec<u8> {
+        let mut response = vec![0; 7];
+        response[4] = (feature_id >> 8) as u8;
+        response[5] = (feature_id & 0xFF) as u8;
+        response
+    }
+
+    /// A short table as a mouse lists it: root, feature set, device info,
+    /// device name, battery, haptics, reprogrammable controls, DPI.
+    const CLEAN_TABLE: [u16; 8] = [0x0000, 0x0001, 0x0003, 0x0005, 0x1004, 0x19B0, 0x1B04, 0x2201];
+    /// The same read with the reply for slot 5 replaced by one meant for
+    /// another client that asked for slot 6 at that moment: both processes
+    /// on the node see every reply, and they rotate the same software ids.
+    const SCRAMBLED_TABLE: [u16; 8] = [0x0000, 0x0001, 0x0003, 0x0005, 0x1004, 0x1B04, 0x1B04, 0x2201];
+    /// Another disturbed read: this time the reply for slot 6 is the stray one.
+    const SCRAMBLED_ELSEWHERE_TABLE: [u16; 8] = [0x0000, 0x0001, 0x0003, 0x0005, 0x1004, 0x19B0, 0x2201, 0x2201];
+
+    fn table_reads(reads: &[&[u16]]) -> MockButtonDivertIo {
+        MockButtonDivertIo {
+            short_responses: reads.iter().flat_map(|read| read.iter().map(|&id| Some(feature_reply(id)))).collect(),
+            ..Default::default()
+        }
+    }
+
+    fn ids(replies: &[(u8, Vec<u8>)]) -> Vec<u16> {
+        replies.iter().map(|(_, r)| u16::from_be_bytes([r[4], r[5]])).collect()
+    }
+
+    #[test]
+    fn a_feature_listed_in_two_slots_is_found() {
+        let scrambled: Vec<(u8, Vec<u8>)> =
+            SCRAMBLED_TABLE.iter().enumerate().map(|(slot, &id)| (slot as u8, feature_reply(id))).collect();
+        assert_eq!(duplicate_feature(&scrambled), Some((0x1B04, 5, 6)));
+        let clean: Vec<(u8, Vec<u8>)> =
+            CLEAN_TABLE.iter().enumerate().map(|(slot, &id)| (slot as u8, feature_reply(id))).collect();
+        assert_eq!(duplicate_feature(&clean), None);
+    }
+
+    #[test]
+    fn a_clean_feature_table_is_read_once() {
+        let mut io = table_reads(&[&CLEAN_TABLE]);
+        let replies = consistent_feature_replies_with_io(&mut io, 1, 7, std::time::Duration::ZERO).unwrap();
+        assert_eq!(ids(&replies), CLEAN_TABLE);
+        assert_eq!(io.short_requests.len(), 8);
+    }
+
+    /// IFeatureSet getCount leaves out the root feature in slot 0: a device
+    /// that answers 7 has eight slots, and its last feature sits in slot 7.
+    #[test]
+    fn the_slot_after_the_count_is_read_too() {
+        let mut io = table_reads(&[&CLEAN_TABLE]);
+        let replies = consistent_feature_replies_with_io(&mut io, 1, 7, std::time::Duration::ZERO).unwrap();
+        assert_eq!(replies.last().map(|(slot, _)| *slot), Some(7));
+        assert_eq!(ids(&replies).last(), Some(&0x2201), "the last feature of the table");
+    }
+
+    #[test]
+    fn a_scrambled_feature_table_is_read_again() {
+        let mut io = table_reads(&[&SCRAMBLED_TABLE, &CLEAN_TABLE]);
+        let replies = consistent_feature_replies_with_io(&mut io, 1, 7, std::time::Duration::ZERO).unwrap();
+        assert_eq!(ids(&replies), CLEAN_TABLE, "the second read is the one that is used");
+        assert_eq!(io.short_requests.len(), 16);
+    }
+
+    #[test]
+    fn a_feature_table_that_stays_scrambled_is_not_used() {
+        let mut io = table_reads(&[&SCRAMBLED_TABLE, &SCRAMBLED_ELSEWHERE_TABLE, &CLEAN_TABLE]);
+        assert!(consistent_feature_replies_with_io(&mut io, 1, 7, std::time::Duration::ZERO).is_none());
+        assert_eq!(io.short_requests.len(), 16, "read again once, not until it works");
+    }
+
+    /// Stray replies do not land in the same slots twice. Two reads that agree
+    /// slot for slot are what the device itself lists, so a firmware that
+    /// really has one feature in two slots connects as it did before the check.
+    #[test]
+    fn a_table_the_device_lists_the_same_way_twice_is_used() {
+        let mut io = table_reads(&[&SCRAMBLED_TABLE, &SCRAMBLED_TABLE]);
+        let replies = consistent_feature_replies_with_io(&mut io, 1, 7, std::time::Duration::ZERO)
+            .expect("the device's own table, repeat included");
+        assert_eq!(ids(&replies), SCRAMBLED_TABLE);
+        assert_eq!(io.short_requests.len(), 16);
+    }
+
+    /// Agreement means every slot: a slot that answered in one read and
+    /// stayed silent in the other leaves two different reads.
+    #[test]
+    fn two_reads_with_a_slot_silent_in_one_do_not_agree() {
+        let mut second_read: Vec<Option<Vec<u8>>> = SCRAMBLED_TABLE.iter().map(|&id| Some(feature_reply(id))).collect();
+        second_read.splice(2..3, [None, None]); // slot 2: asked twice, never answered
+        let mut io = table_reads(&[&SCRAMBLED_TABLE]);
+        io.short_responses.extend(second_read);
+        assert!(consistent_feature_replies_with_io(&mut io, 1, 7, std::time::Duration::ZERO).is_none());
+        assert_eq!(io.short_requests.len(), 17);
     }
 
     fn count_response(count: u8) -> Vec<u8> {
