@@ -119,28 +119,31 @@ impl WindowTracker {
     /// Run the tracker until `tx` is closed. Pushes each newly focused window's
     /// lowercased resource class into `tx`.
     ///
-    /// KDE installs the persistent KWin script (which feeds `ReportActiveWindow`
-    /// → the same `tx`), so this returns once the script is installed. Hyprland
-    /// runs its loop on the blocking pool; X11 uses an async `xprop -spy`
-    /// subprocess so it can stop the child promptly when the channel closes.
-    pub async fn watch(self, tx: UnboundedSender<String>) {
+    /// KDE keeps the persistent KWin script installed (it feeds
+    /// `ReportActiveWindow` → the same `tx`). Hyprland runs its loop on the
+    /// blocking pool; X11 uses an async `xprop -spy` subprocess so it can stop
+    /// the child promptly when the channel closes.
+    pub async fn watch(self, tx: UnboundedSender<String>, kwin: crate::compositor::KWinAvailability) {
         match self.de {
             "kde" => {
-                // install_kwin_script blocks on two dbus-send calls; keep them
-                // off the async worker this future runs on.
-                let installed = tokio::task::spawn_blocking(|| {
-                    install_kwin_script(KWIN_ACTIVE_WINDOW_SCRIPT, KWIN_ACTIVE_WINDOW_PLUGIN)
-                })
-                .await
-                .unwrap_or(false);
-                if installed {
-                    TRACKING.store(true, std::sync::atomic::Ordering::Relaxed);
-                    tracing::info!("KWin active-window script installed (per-app hardware profiles)");
-                } else {
-                    tracing::warn!(
-                        "Failed to install KWin active-window script; per-app hardware profiles inactive on KDE"
-                    );
-                }
+                let owned = kwin.clone();
+                keep_kwin_script_installed(
+                    kwin,
+                    || install_kwin_script(KWIN_ACTIVE_WINDOW_SCRIPT, KWIN_ACTIVE_WINDOW_PLUGIN),
+                    move |installed| {
+                        TRACKING.store(installed, std::sync::atomic::Ordering::Relaxed);
+                        if installed {
+                            tracing::info!("KWin active-window script installed (per-app hardware profiles)");
+                        } else if owned.is_owned() {
+                            tracing::warn!(
+                                "Failed to install KWin active-window script; per-app hardware profiles inactive on KDE"
+                            );
+                        } else {
+                            tracing::info!("KWin has not been seen on the bus yet; its active-window script is installed when it arrives");
+                        }
+                    },
+                )
+                .await;
             }
             "hyprland" => {
                 TRACKING.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -157,6 +160,31 @@ impl WindowTracker {
 impl Default for WindowTracker {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Keep a persistent KWin script installed: run `install` now, and again
+/// each time KWin arrives on the bus. KWin holds a script loaded over D-Bus
+/// only in memory, so a KWin that starts after the daemon (cold boot) or
+/// restarts during the session has none of ours (issue #226). `install`
+/// blocks (it shells out to dbus-send), so it runs on the blocking pool;
+/// `report` gets the result of every attempt.
+pub async fn keep_kwin_script_installed<I, R>(kwin: crate::compositor::KWinAvailability, install: I, mut report: R)
+where
+    I: Fn() -> bool + Clone + Send + 'static,
+    R: FnMut(bool),
+{
+    let mut arrivals = kwin.arrivals();
+    loop {
+        // Arrivals up to here are covered by the attempt below; only one
+        // that comes after this line asks for another.
+        arrivals.borrow_and_update();
+        let (kwin, install) = (kwin.clone(), install.clone());
+        let installed = tokio::task::spawn_blocking(move || kwin.one_install_at_a_time(install)).await.unwrap_or(false);
+        report(installed);
+        if arrivals.changed().await.is_err() {
+            return;
+        }
     }
 }
 
@@ -206,7 +234,9 @@ pub(crate) fn install_kwin_script(script: &str, plugin: &str) -> bool {
     {
         Ok(o) if o.status.success() => o,
         _ => {
-            tracing::warn!("Failed to load KWin active-window script");
+            // The caller reports it: with KWin not on the bus yet this is
+            // the expected first attempt at a cold boot, not a fault.
+            tracing::debug!(plugin, "KWin did not load the script");
             return false;
         }
     };
