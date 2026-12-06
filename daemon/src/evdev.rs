@@ -51,6 +51,100 @@ pub const GENERIC_TRIGGER_BUTTON: u16 = 0x113;
 /// (BTN_LEFT, BTN_RIGHT, BTN_MIDDLE)
 const PRIMARY_BUTTONS: &[u16] = &[0x110, 0x111, 0x112];
 
+/// Where the kernel describes every input device without it being opened.
+#[cfg(target_os = "linux")]
+const SYSFS_INPUT: &str = "/sys/class/input";
+
+/// One sysfs attribute of an event node's device, e.g. `capabilities/rel`.
+/// `None` when it cannot be read (a sandbox that hides part of /sys).
+#[cfg(target_os = "linux")]
+fn input_attr(sysfs_input: &std::path::Path, event: &str, attr: &str) -> Option<String> {
+    std::fs::read_to_string(sysfs_input.join(event).join("device").join(attr))
+        .ok()
+        .map(|value| value.trim().to_string())
+}
+
+/// The device's USB or Bluetooth vendor id, from sysfs.
+#[cfg(target_os = "linux")]
+fn input_vendor(sysfs_input: &std::path::Path, event: &str) -> Option<u16> {
+    u16::from_str_radix(&input_attr(sysfs_input, event, "id/vendor")?, 16).ok()
+}
+
+/// Whether `event` (e.g. "event7") can be the mouse `scan_generic_mouse`
+/// looks for, going by sysfs alone. Opening a node only to rule it out is
+/// what made the scan slow: every close of an evdev node waits for an RCU
+/// grace period in the kernel, about 16 ms each (issue #210). Only a clear
+/// "no" from sysfs skips a node; one it cannot describe stays a candidate.
+#[cfg(target_os = "linux")]
+fn may_be_generic_mouse(sysfs_input: &std::path::Path, event: &str) -> bool {
+    // Virtual devices (ydotool, our own uinput mouse) have no physical path.
+    if input_attr(sysfs_input, event, "phys").is_some_and(|phys| phys.is_empty()) {
+        return false;
+    }
+    // REL_X and REL_Y are bits 0 and 1 of the lowest mask word, the last one.
+    let low_rel_word = input_attr(sysfs_input, event, "capabilities/rel")
+        .and_then(|rel| u64::from_str_radix(rel.split_whitespace().last()?, 16).ok());
+    if low_rel_word.is_some_and(|word| word & 0b11 != 0b11) {
+        return false;
+    }
+    // Logitech devices belong to find_device().
+    input_vendor(sysfs_input, event) != Some(LOGITECH_VENDOR_ID)
+}
+
+/// Whether `event` can be a Logitech device, going by sysfs alone. A node
+/// sysfs cannot describe stays a candidate.
+#[cfg(target_os = "linux")]
+fn may_be_logitech(sysfs_input: &std::path::Path, event: &str) -> bool {
+    input_vendor(sysfs_input, event).is_none_or(|vendor| vendor == LOGITECH_VENDOR_ID)
+}
+
+/// Run a device scan on the blocking pool and hand back its result. A scan
+/// opens and closes input nodes; on a runtime worker those waits hold up
+/// everything else that worker drives, the forwarding of the grabbed mouse
+/// included (issue #210).
+async fn scan_off_runtime<T, F>(scan: F) -> Result<T, EvdevError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, EvdevError> + Send + 'static,
+{
+    match tokio::task::spawn_blocking(scan).await {
+        Ok(found) => found,
+        Err(e) => {
+            tracing::error!(error = %e, "Input device scan task failed");
+            Err(EvdevError::DeviceNotFound)
+        }
+    }
+}
+
+/// The `/dev/input/eventN` nodes a scan has to open, lowest number first,
+/// without the ones `may_match` rules out from sysfs. Numeric order matters:
+/// physical mice sit below virtual devices, and with two Bolt receivers of
+/// the same vendor:product the mouse's (event4) comes before the keyboard's
+/// (event10).
+#[cfg(target_os = "linux")]
+fn scan_candidates(
+    dev_input: &std::path::Path,
+    sysfs_input: &std::path::Path,
+    may_match: fn(&std::path::Path, &str) -> bool,
+) -> std::io::Result<Vec<PathBuf>> {
+    let mut entries: Vec<_> = std::fs::read_dir(dev_input)?.flatten().collect();
+    entries.sort_by_key(|e| {
+        e.file_name()
+            .to_str()
+            .and_then(|n| n.strip_prefix("event").and_then(|num| num.parse::<u32>().ok()))
+            .unwrap_or(u32::MAX)
+    });
+    Ok(entries
+        .into_iter()
+        .filter(|e| {
+            e.file_name()
+                .to_str()
+                .is_some_and(|name| name.starts_with("event") && may_match(sysfs_input, name))
+        })
+        .map(|e| e.path())
+        .collect())
+}
+
 /// Event types for gesture button
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GestureEvent {
@@ -497,6 +591,12 @@ impl EvdevHandler {
         }
     }
 
+    /// `find_any_mouse()` (generic) or `find_device()`, for async callers:
+    /// the scan runs on the blocking pool.
+    pub async fn find(generic: bool) -> Result<DeviceInfo, EvdevError> {
+        scan_off_runtime(move || if generic { Self::find_any_mouse() } else { Self::find_device() }).await
+    }
+
     /// Scan /dev/input/ for MX Master 4 device
     ///
     /// Returns the first matching device found.
@@ -517,7 +617,6 @@ impl EvdevHandler {
     /// Scan all input devices on Linux
     #[cfg(target_os = "linux")]
     fn scan_linux_devices() -> Result<DeviceInfo, EvdevError> {
-        use std::fs;
 
         let input_dir = PathBuf::from("/dev/input");
         if !input_dir.exists() {
@@ -525,32 +624,9 @@ impl EvdevHandler {
             return Err(EvdevError::DeviceNotFound);
         }
 
-        // Sort entries numerically so event4 is checked before event10.
-        // This matters when two Bolt receivers have identical vendor:product IDs
-        // (e.g. mouse on event4, keyboard on event10).
-        let mut sorted_entries: Vec<_> = fs::read_dir(&input_dir)
-            .map_err(EvdevError::IoError)?
-            .flatten()
-            .collect();
-        sorted_entries.sort_by_key(|e| {
-            e.file_name()
-                .to_str()
-                .and_then(|n| {
-                    n.strip_prefix("event")
-                        .and_then(|num| num.parse::<u32>().ok())
-                })
-                .unwrap_or(u32::MAX)
-        });
-
-        for entry in sorted_entries {
-            let path = entry.path();
-            let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-
-            // Only check event devices
-            if !filename.starts_with("event") {
-                continue;
-            }
-
+        let candidates = scan_candidates(&input_dir, std::path::Path::new(SYSFS_INPUT), may_be_logitech)
+            .map_err(EvdevError::IoError)?;
+        for path in candidates {
             match Self::check_device(&path) {
                 Ok(Some(info)) => {
                     tracing::info!(
@@ -600,7 +676,6 @@ impl EvdevHandler {
     #[cfg(target_os = "linux")]
     fn scan_generic_mouse() -> Result<DeviceInfo, EvdevError> {
         use evdev::{Device, EventType, RelativeAxisCode};
-        use std::fs;
 
         let input_dir = PathBuf::from("/dev/input");
         if !input_dir.exists() {
@@ -608,31 +683,9 @@ impl EvdevHandler {
             return Err(EvdevError::DeviceNotFound);
         }
 
-        // Sort entries numerically so event4 is checked before event25.
-        // Physical mice typically have lower event numbers than virtual devices.
-        let mut sorted_entries: Vec<_> = fs::read_dir(&input_dir)
-            .map_err(EvdevError::IoError)?
-            .flatten()
-            .collect();
-        sorted_entries.sort_by_key(|e| {
-            e.file_name()
-                .to_str()
-                .and_then(|n| {
-                    n.strip_prefix("event")
-                        .and_then(|num| num.parse::<u32>().ok())
-                })
-                .unwrap_or(u32::MAX)
-        });
-
-        for entry in sorted_entries {
-            let path = entry.path();
-            let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-
-            // Only check event devices
-            if !filename.starts_with("event") {
-                continue;
-            }
-
+        let candidates = scan_candidates(&input_dir, std::path::Path::new(SYSFS_INPUT), may_be_generic_mouse)
+            .map_err(EvdevError::IoError)?;
+        for path in candidates {
             // Try to open the device
             let device = match Device::open(&path) {
                 Ok(d) => d,
@@ -823,11 +876,7 @@ impl EvdevHandler {
         let mut next_hotplug = std::pin::pin!(wait_for_hotplug(hotplug.as_deref()));
 
         // Find the device based on mode
-        let device_info = if self.generic_mode {
-            Self::find_any_mouse()?
-        } else {
-            Self::find_device()?
-        };
+        let device_info = Self::find(self.generic_mode).await?;
         self.device_path = Some(device_info.path.clone());
 
         // Open the device for reading
@@ -1947,5 +1996,121 @@ mod tests {
 
         let err = EvdevError::PermissionDenied;
         assert!(format!("{}", err).contains("Permission denied"));
+    }
+
+    // --- issue #210: device scans must not open nodes that cannot match ---
+
+    /// An event node and its `capabilities/rel`, `phys` and `id/vendor`.
+    #[cfg(target_os = "linux")]
+    type SysfsNode<'a> = (&'a str, Option<&'a str>, Option<&'a str>, Option<&'a str>);
+
+    /// A sysfs input class tree: one `eventN/device` per entry, with the
+    /// attributes given (`None` leaves the file out).
+    #[cfg(target_os = "linux")]
+    fn sysfs_tree(nodes: &[SysfsNode]) -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        for (event, rel, phys, vendor) in nodes {
+            let device = root.path().join(event).join("device");
+            std::fs::create_dir_all(device.join("capabilities")).unwrap();
+            std::fs::create_dir_all(device.join("id")).unwrap();
+            for (file, value) in [("capabilities/rel", rel), ("phys", phys), ("id/vendor", vendor)] {
+                if let Some(value) = value {
+                    std::fs::write(device.join(file), format!("{value}\n")).unwrap();
+                }
+            }
+        }
+        root
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_generic_scan_only_opens_nodes_that_can_be_a_mouse() {
+        let tree = sysfs_tree(&[
+            // A wired mouse: REL_X and REL_Y, a physical path, not Logitech.
+            ("event3", Some("903"), Some("usb-0000:00:14.0-2/input0"), Some("1532")),
+            // A keyboard: no relative axes.
+            ("event4", Some("0"), Some("usb-0000:00:14.0-3/input0"), Some("04d9")),
+            // A scroll-only control: REL_WHEEL without X and Y.
+            ("event5", Some("100"), Some("usb-0000:00:14.0-4/input1"), Some("04d9")),
+            // ydotool's virtual pointer: axes, but no physical path.
+            ("event6", Some("3"), Some(""), Some("2333")),
+            // A Logitech receiver's mouse node: the MX scan's business.
+            ("event7", Some("1943"), Some("usb-0000:00:14.0-5/input1:1"), Some("046d")),
+            // More than one mask word: the lowest word is the last one.
+            ("event8", Some("1 0"), Some("usb-0000:00:14.0-6/input0"), Some("1532")),
+        ]);
+        let may = |event| may_be_generic_mouse(tree.path(), event);
+        assert!(may("event3"), "a mouse is a candidate");
+        assert!(!may("event4"), "a keyboard is not opened");
+        assert!(!may("event5"), "a wheel without X and Y is not opened");
+        assert!(!may("event6"), "a virtual device is not opened");
+        assert!(!may("event7"), "a Logitech node is not opened by the generic scan");
+        assert!(!may("event8"), "the low mask word is the last one");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_mx_scan_only_opens_logitech_nodes() {
+        let tree = sysfs_tree(&[
+            ("event3", Some("903"), Some("usb-0000:00:14.0-2/input0"), Some("1532")),
+            ("event7", Some("1943"), Some("usb-0000:00:14.0-5/input1:1"), Some("046d")),
+            ("event9", Some("1943"), Some("usb-0000:00:14.0-5/input1:1"), Some("046D")),
+        ]);
+        assert!(!may_be_logitech(tree.path(), "event3"), "another vendor is not opened");
+        assert!(may_be_logitech(tree.path(), "event7"));
+        assert!(may_be_logitech(tree.path(), "event9"), "hex case does not matter");
+    }
+
+    /// A sandbox or container can hide part of /sys. A node sysfs says
+    /// nothing readable about stays a candidate and is opened as before, so
+    /// a mouse can never become invisible because of the prefilter.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_node_sysfs_cannot_describe_is_still_opened() {
+        let tree = sysfs_tree(&[
+            ("event3", None, None, None),
+            ("event4", Some("not hex"), Some("usb-0000:00:14.0-2/input0"), Some("zz")),
+        ]);
+        for event in ["event3", "event4", "event99"] {
+            assert!(may_be_generic_mouse(tree.path(), event), "{event}");
+            assert!(may_be_logitech(tree.path(), event), "{event}");
+        }
+    }
+
+    /// What the scans iterate over: event nodes in numeric order, minus the
+    /// ones sysfs rules out. Without this the prefilter could be dropped
+    /// from a scan and every other test would still pass.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_scan_walks_event_nodes_in_order_and_skips_what_sysfs_rules_out() {
+        let dev = tempfile::tempdir().unwrap();
+        for node in ["event10", "event3", "event4", "mouse0", "mice", "js0"] {
+            std::fs::write(dev.path().join(node), "").unwrap();
+        }
+        std::fs::create_dir(dev.path().join("by-id")).unwrap();
+        let tree = sysfs_tree(&[
+            ("event3", Some("903"), Some("usb-0000:00:14.0-2/input0"), Some("1532")),
+            ("event4", Some("0"), Some("usb-0000:00:14.0-3/input0"), Some("04d9")),
+            // event10 is not described at all: it stays a candidate.
+        ]);
+        let nodes = |may_match| -> Vec<String> {
+            scan_candidates(dev.path(), tree.path(), may_match)
+                .unwrap()
+                .iter()
+                .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(nodes(may_be_generic_mouse), ["event3", "event10"]);
+        assert_eq!(nodes(may_be_logitech), ["event10"]);
+    }
+
+    /// A scan closes input nodes, and each close waits for the kernel: it
+    /// must not run on the thread that drives the runtime (and with it the
+    /// forwarding of the grabbed mouse).
+    #[tokio::test]
+    async fn a_scan_does_not_run_on_the_runtime() {
+        let runtime_thread = std::thread::current().id();
+        let scan_thread = scan_off_runtime(|| Ok(std::thread::current().id())).await.unwrap();
+        assert_ne!(scan_thread, runtime_thread);
     }
 }
