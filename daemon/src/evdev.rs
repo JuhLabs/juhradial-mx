@@ -319,8 +319,9 @@ pub fn device_is_alive(device: &evdev::Device) -> bool {
 #[cfg(target_os = "linux")]
 const GRAB_RELEASE_POLL: Duration = Duration::from_millis(20);
 
-/// Longest a grab waits for held keys. Past it the device is grabbed anyway,
-/// so a key that reads held for good cannot keep the session from starting.
+/// Longest a grab waits for held keys. Past it the device is left ungrabbed
+/// and the caller goes on without the grab: grabbing a key that is still down
+/// would split its release from its press, the stuck key this wait prevents.
 #[cfg(target_os = "linux")]
 const GRAB_RELEASE_MAX_WAIT: Duration = Duration::from_secs(30);
 
@@ -342,6 +343,9 @@ const GRAB_RELEASE_MAX_WAIT: Duration = Duration::from_secs(30);
 /// that went down between the check and the grab drops that handle, and with
 /// it the grab, and the wait starts over. The fresh handle must be the same
 /// device as `probe`: a node number freed and reused in between is refused.
+///
+/// A key still held after [`GRAB_RELEASE_MAX_WAIT`] ends the wait with
+/// `ErrorKind::TimedOut` and no grab.
 #[cfg(target_os = "linux")]
 pub async fn grab_when_released(
     path: &std::path::Path,
@@ -374,7 +378,10 @@ fn any_key_held(device: &evdev::Device) -> std::io::Result<bool> {
 
 #[cfg(target_os = "linux")]
 fn same_device(a: &evdev::Device, b: &evdev::Device) -> bool {
-    a.input_id() == b.input_id() && a.physical_path() == b.physical_path() && a.name() == b.name()
+    a.input_id() == b.input_id()
+        && a.physical_path() == b.physical_path()
+        && a.unique_name() == b.unique_name()
+        && a.name() == b.name()
 }
 
 /// [`grab_when_released`] with the device access and the pause injected.
@@ -390,8 +397,13 @@ where
 {
     let mut pauses = 0u32;
     loop {
-        let gave_up = pauses >= max_pauses;
-        if !gave_up && probe_held()? {
+        if pauses >= max_pauses {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "a key or button stayed held, the device is not grabbed while it is down",
+            ));
+        }
+        if probe_held()? {
             if pauses == 0 {
                 tracing::info!("A key is held: grabbing once it is released");
             }
@@ -400,20 +412,16 @@ where
             continue;
         }
         let handle = open_grabbed()?;
-        if gave_up {
-            tracing::warn!(
-                "A key stayed held: grabbing anyway, it may stay down until pressed again"
-            );
-            return Ok(handle);
-        }
         if !held(&handle)? {
             if pauses > 0 {
                 tracing::info!("Keys released, device grabbed");
             }
             return Ok(handle);
         }
-        // Pressed between the check and the grab: dropping the handle ends
-        // the grab, so the compositor gets this key's release from the node.
+        // A key went down around the grab: dropping the handle ends the
+        // grab. If the compositor saw the press, it now gets the release from
+        // the node as well; if the press came after the grab, the compositor
+        // saw neither and ignores the release.
         drop(handle);
         pauses += 1;
         pause().await;
@@ -946,6 +954,19 @@ impl EvdevHandler {
                          the MX path, plus any macro-bound buttons)"
                     );
                     virtual_device = Some(vdev);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {
+                    tracing::warn!(
+                        "A button stayed held for {} s, so the mouse is not grabbed this time: \
+                         bound buttons also reach the OS until it reconnects.",
+                        GRAB_RELEASE_MAX_WAIT.as_secs()
+                    );
+                    // The handle that waited has queued up to half a minute of
+                    // input: read on from a fresh one, so none of it is acted
+                    // on late.
+                    if let Ok(fresh) = Device::open(&device_info.path) {
+                        device = fresh;
+                    }
                 }
                 Err(e) => {
                     tracing::warn!(
@@ -1489,11 +1510,14 @@ mod tests {
         assert_eq!(dropped.get(), 1, "the raced grab was released");
     }
 
+    /// A key that is still down after the longest wait is never grabbed: a
+    /// grab would split its release from its press, which is the stuck key
+    /// this function exists to prevent. The caller goes on without the grab.
     #[tokio::test]
-    async fn grab_when_released_grabs_anyway_after_the_longest_wait() {
+    async fn grab_when_released_does_not_grab_a_key_that_stays_held() {
         let opened = std::cell::Cell::new(0);
         let paused = std::cell::Cell::new(0);
-        grab_when_released_with(
+        let result = grab_when_released_with(
             || Ok(true),
             || {
                 opened.set(opened.get() + 1);
@@ -1506,9 +1530,9 @@ mod tests {
             },
             3,
         )
-        .await
-        .unwrap();
-        assert_eq!((opened.get(), paused.get()), (1, 3));
+        .await;
+        assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+        assert_eq!((opened.get(), paused.get()), (0, 3), "never opened, never grabbed");
     }
 
     #[tokio::test]
