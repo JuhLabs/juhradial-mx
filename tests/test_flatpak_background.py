@@ -105,28 +105,31 @@ class BackgroundTests(unittest.TestCase):
     def test_backend_persists_only_confirmed_results(self):
         import time
         try:
-            from PyQt6.QtCore import QCoreApplication
+            from PyQt6.QtCore import QCoreApplication, QObject
         except ImportError:
-            self.skipTest("Requires PyQt6")
+            return self.skipTest("Requires PyQt6")
         app = QCoreApplication.instance() or QCoreApplication([])
         with tempfile.TemporaryDirectory() as temp:
             os.environ['XDG_CONFIG_HOME'] = temp
             os.environ['FLATPAK_ID'] = 'org.juhlabs.JuhRadialMX'
             sys.path.insert(0, str(ROOT / 'settings-qt'))
             from bridge.backend import Backend, DEFAULT_CONFIG
-            # Avoid unrelated hardware timers: exercise the real backend methods
-            # and QProcess against the fake portal with a minimal QObject setup.
-            from PyQt6.QtCore import QObject
-            class Harness(Backend):
-                def __init__(self):
-                    QObject.__init__(self)
-                    self.saved = {'app.start_at_login': False}
-                def get(self, key, default=None):
-                    return self.saved.get(key, default)
-                def setLocal(self, key, value):
-                    self.saved[key] = value
-                    self.configChanged.emit()
-            backend = Harness()
+            # Avoid unrelated hardware timers: build the real backend object without
+            # running its constructor, with only the QObject base initialised, and
+            # replace the config accessors on the instance (no subclass).
+            backend = Backend.__new__(Backend)
+            QObject.__init__(backend)
+            backend.saved = {'app.start_at_login': False}
+
+            def get(key, default=None):
+                return backend.saved.get(key, default)
+
+            def set_local(key, value):
+                backend.saved[key] = value
+                backend.configChanged.emit()
+
+            backend.get = get
+            backend.setLocal = set_local
             self.assertFalse(DEFAULT_CONFIG['app']['start_at_login'])
             for enabled, mode, expected in ((True, 'success', True), (False, 'cancel', True),
                                              (False, 'success', False), (True, 'deny', False)):

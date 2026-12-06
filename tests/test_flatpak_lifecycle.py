@@ -1,7 +1,6 @@
 """Run the real supervisor with stub children on a private bus (no hardware)."""
 import os
 from pathlib import Path
-import signal
 import subprocess
 import sys
 import tempfile
