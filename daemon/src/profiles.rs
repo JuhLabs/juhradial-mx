@@ -102,8 +102,8 @@ pub struct HardwareProfile {
 
     /// Per-button action overrides keyed by button name (gesture/thumb/middle/
     /// back/forward/shift_wheel) or control CID ("0x00D7"). Applied through
-    /// the shared config on focus change (`Config::set_app_overrides`), not by
-    /// `apply_hardware_profile` (which only touches volatile device state).
+    /// the shared config on focus change (`Config::set_app_overrides`); the
+    /// other fields are written to the device as volatile state.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub buttons: HashMap<String, ButtonAction>,
 
@@ -532,68 +532,8 @@ impl Default for ProfileManager {
     }
 }
 
-/// Apply a per-app hardware profile to the device (VOLATILE only).
-///
-/// Each present field maps to a runtime HID++ setter on the haptic manager;
-/// absent fields leave current state untouched. Failures are logged, not
-/// fatal, so one unsupported setter never blocks the rest. Per-button overrides
-/// are intentionally NOT applied here (they are config-level, not device state).
-/// `thumbwheel_invert` is the user's global thumb-wheel invert setting; the
-/// profile only overrides the mode.
-pub fn apply_hardware_profile(
-    profile: &HardwareProfile,
-    manager: &mut crate::hidpp::HapticManager,
-    thumbwheel_invert: bool,
-    natural_scroll: bool,
-) {
-    if let Some(dpi) = profile.dpi {
-        match manager.set_dpi(dpi) {
-            Ok(()) => tracing::info!(dpi, "Hardware profile: DPI applied"),
-            Err(e) => tracing::warn!(error = %e, dpi, "Hardware profile: set_dpi failed"),
-        }
-    }
-
-    if let Some(ss) = profile.smartshift {
-        match manager.set_smart_shift(ss.enabled, ss.threshold) {
-            Ok(()) => tracing::info!(enabled = ss.enabled, threshold = ss.threshold, "Hardware profile: SmartShift applied"),
-            Err(e) => tracing::warn!(error = %e, "Hardware profile: set_smart_shift failed"),
-        }
-    }
-
-    if let Some(hires) = profile.hires {
-        // Natural scroll is a global setting: keep the user's invert bit
-        // (forcing it off flipped scroll direction in profiled apps).
-        match manager.set_hiresscroll_mode(hires, natural_scroll, false) {
-            Ok(()) => tracing::info!(hires, "Hardware profile: HiRes scroll applied"),
-            Err(e) => tracing::warn!(error = %e, "Hardware profile: set_hiresscroll_mode failed"),
-        }
-    }
-
-    if let Some(mode) = profile.thumbwheel {
-        // Same divert/invert contract as ThumbwheelConfig::is_diverted /
-        // hardware_invert: only Volume/Zoom divert (their inversion is
-        // software-side in the hidraw reader), Scroll stays native and
-        // inverts in hardware via the user's global invert setting
-        // (issue #127). Diverting Scroll here would route rotations through
-        // the global-mode resolver and kill native scrolling.
-        let divert = matches!(mode, ThumbwheelMode::Volume | ThumbwheelMode::Zoom);
-        let hw_invert = thumbwheel_invert && mode == ThumbwheelMode::Scroll;
-        match manager.set_thumbwheel_reporting(divert, hw_invert) {
-            Ok(()) => tracing::info!(?mode, divert, invert = hw_invert, "Hardware profile: thumb-wheel applied"),
-            Err(e) => tracing::warn!(error = %e, "Hardware profile: set_thumbwheel_reporting failed"),
-        }
-    }
-
-    if !profile.buttons.is_empty() {
-        tracing::debug!(
-            count = profile.buttons.len(),
-            "Hardware profile has per-button overrides (applied via config, not device)"
-        );
-    }
-}
-
 /// The thumb-wheel mode of the hardware profile applied right now, if it sets
-/// one. `apply_hardware_profile` diverts the wheel for this mode, so rotation
+/// one. The focus-change application diverts the wheel for this mode, so rotation
 /// handling and divert re-applies must use it over the global mode.
 pub fn active_thumbwheel_mode(
     active: &crate::replay::SharedActiveProfile,
