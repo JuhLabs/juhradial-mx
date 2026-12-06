@@ -418,6 +418,70 @@ impl HidrawHandler {
         Err(HidrawError::DeviceNotFound)
     }
 
+    /// What identifies the device behind a hidraw node across a replug, from
+    /// its HID uevent: the device id, the physical path (USB port and
+    /// interface for a receiver) and the unique id (the device's address
+    /// over Bluetooth). The node's number changes when a receiver is plugged
+    /// back in; this does not.
+    fn node_identity_in(class_dir: &std::path::Path, path: &std::path::Path) -> Option<String> {
+        let uevent = std::fs::read_to_string(class_dir.join(path.file_name()?).join("device/uevent")).ok()?;
+        identity_from_uevent(&uevent)
+    }
+
+    /// The hidraw node that has `identity` now, if its device is present.
+    fn find_by_identity_in(class_dir: &std::path::Path, identity: &str) -> Option<PathBuf> {
+        std::fs::read_dir(class_dir)
+            .ok()?
+            .flatten()
+            .filter_map(|entry| {
+                let uevent = std::fs::read_to_string(entry.path().join("device/uevent")).ok()?;
+                (identity_from_uevent(&uevent).as_deref() == Some(identity))
+                    .then(|| PathBuf::from("/dev").join(entry.file_name()))
+            })
+            .min()
+    }
+
+    /// Which hidraw node the event listener should open. `manager_path` is
+    /// the node the HID++ manager reached the mouse on, `mouse_node` the
+    /// remembered identity of that node (updated here), `last` the node the
+    /// listener used last (none means auto-detect).
+    ///
+    /// The manager's node wins. With no mouse held, the node that has the
+    /// remembered identity now is taken if it is present, otherwise `last`.
+    ///
+    /// That middle step matters with a second Logitech receiver plugged in.
+    /// While the mouse's receiver is away (a KVM, a replug) the listener
+    /// falls back to the other one. When the mouse's receiver returns, the
+    /// mouse links a few seconds after the node appears, and its receiver
+    /// announces that on its own node. A listener left on the other receiver
+    /// never reads it, and the mouse stays unseen until the next battery
+    /// poll, up to a minute later.
+    pub fn listener_node(
+        manager_path: Option<PathBuf>,
+        mouse_node: &mut Option<String>,
+        last: Option<PathBuf>,
+    ) -> Option<PathBuf> {
+        Self::listener_node_in(&crate::hidpp::hidraw_class_dir(), manager_path, mouse_node, last)
+    }
+
+    fn listener_node_in(
+        class_dir: &std::path::Path,
+        manager_path: Option<PathBuf>,
+        mouse_node: &mut Option<String>,
+        last: Option<PathBuf>,
+    ) -> Option<PathBuf> {
+        if let Some(path) = manager_path {
+            if let Some(identity) = Self::node_identity_in(class_dir, &path) {
+                *mouse_node = Some(identity);
+            }
+            return Some(path);
+        }
+        mouse_node
+            .as_deref()
+            .and_then(|identity| Self::find_by_identity_in(class_dir, identity))
+            .or(last)
+    }
+
     /// Open the hidraw device for reading (auto-detect)
     pub fn open(&mut self) -> Result<(), HidrawError> {
         let path = Self::find_device()?;
@@ -1060,6 +1124,17 @@ impl std::fmt::Display for HidrawError {
 
 impl std::error::Error for HidrawError {}
 
+/// `HID_ID`, `HID_PHYS` and `HID_UNIQ` of a HID uevent as one key: which
+/// device (bus, vendor, product), where (USB port and interface, or the
+/// Bluetooth adapter) and, over Bluetooth, which one. None without a physical
+/// path. The id keeps another device plugged into the same port from
+/// matching.
+fn identity_from_uevent(uevent: &str) -> Option<String> {
+    let field = |key: &str| uevent.lines().find_map(|line| line.strip_prefix(key)).unwrap_or("").trim();
+    let phys = field("HID_PHYS=");
+    (!phys.is_empty()).then(|| format!("{}|{phys}|{}", field("HID_ID="), field("HID_UNIQ=")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1697,6 +1772,144 @@ mod tests {
             assert_eq!(acc.feed(7, 1, Volume, ms(t0, 11)), 7);
             assert_eq!(acc.feed(-2, 1, Volume, ms(t0, 22)), -2);
             assert_eq!(acc.counts, 0);
+        }
+    }
+
+    mod node_identity {
+        use super::super::HidrawHandler;
+        use std::path::{Path, PathBuf};
+
+        const BOLT: &str = "0003:0000046D:0000C548";
+
+        /// A hidraw class directory with one entry per `(node, phys, uniq)`,
+        /// all of them Bolt receivers.
+        fn class_dir(nodes: &[(&str, &str, &str)]) -> tempfile::TempDir {
+            let dir = tempfile::tempdir().unwrap();
+            for (node, phys, uniq) in nodes {
+                add_node(dir.path(), node, BOLT, phys, uniq);
+            }
+            dir
+        }
+
+        fn add_node(class_dir: &Path, node: &str, hid_id: &str, phys: &str, uniq: &str) {
+            let device = class_dir.join(node).join("device");
+            std::fs::create_dir_all(&device).unwrap();
+            std::fs::write(
+                device.join("uevent"),
+                format!("DRIVER=hid-generic\nHID_ID={hid_id}\nHID_NAME=Some device\nHID_PHYS={phys}\nHID_UNIQ={uniq}\n"),
+            )
+            .unwrap();
+        }
+
+        const KEYBOARD_RECEIVER: &str = "usb-0000:00:14.0-9.2/input2";
+        const MOUSE_RECEIVER: &str = "usb-0000:00:14.0-4/input2";
+
+        #[test]
+        fn a_replugged_receiver_is_found_under_its_new_node_number() {
+            // Before the replug the mouse's receiver was hidraw9.
+            let before = class_dir(&[("hidraw3", KEYBOARD_RECEIVER, ""), ("hidraw9", MOUSE_RECEIVER, "")]);
+            let identity = HidrawHandler::node_identity_in(before.path(), Path::new("/dev/hidraw9"))
+                .expect("a receiver node has an identity");
+            // After it the same port and interface are hidraw8; the keyboard's
+            // receiver still sorts first.
+            let after = class_dir(&[("hidraw3", KEYBOARD_RECEIVER, ""), ("hidraw8", MOUSE_RECEIVER, "")]);
+            assert_eq!(
+                HidrawHandler::find_by_identity_in(after.path(), &identity),
+                Some(PathBuf::from("/dev/hidraw8"))
+            );
+        }
+
+        #[test]
+        fn a_receiver_that_is_away_is_not_found() {
+            let before = class_dir(&[("hidraw3", KEYBOARD_RECEIVER, ""), ("hidraw9", MOUSE_RECEIVER, "")]);
+            let identity = HidrawHandler::node_identity_in(before.path(), Path::new("/dev/hidraw9")).unwrap();
+            let away = class_dir(&[("hidraw3", KEYBOARD_RECEIVER, "")]);
+            assert_eq!(HidrawHandler::find_by_identity_in(away.path(), &identity), None);
+        }
+
+        #[test]
+        fn another_interface_of_the_same_receiver_is_not_taken() {
+            let before = class_dir(&[("hidraw9", MOUSE_RECEIVER, "")]);
+            let identity = HidrawHandler::node_identity_in(before.path(), Path::new("/dev/hidraw9")).unwrap();
+            let after = class_dir(&[("hidraw6", "usb-0000:00:14.0-4/input0", ""), ("hidraw7", "usb-0000:00:14.0-4/input1", "")]);
+            assert_eq!(HidrawHandler::find_by_identity_in(after.path(), &identity), None);
+        }
+
+        #[test]
+        fn bluetooth_devices_on_one_adapter_are_told_apart_by_their_address() {
+            // Over Bluetooth the physical path is the adapter's address.
+            let adapter = "aa:bb:cc:dd:ee:ff";
+            let dir = class_dir(&[("hidraw4", adapter, "11:11:11:11:11:11"), ("hidraw5", adapter, "22:22:22:22:22:22")]);
+            let mouse = HidrawHandler::node_identity_in(dir.path(), Path::new("/dev/hidraw5")).unwrap();
+            assert_eq!(HidrawHandler::find_by_identity_in(dir.path(), &mouse), Some(PathBuf::from("/dev/hidraw5")));
+        }
+
+        #[test]
+        fn another_device_in_the_receivers_port_is_not_taken() {
+            let before = class_dir(&[("hidraw9", MOUSE_RECEIVER, "")]);
+            let identity = HidrawHandler::node_identity_in(before.path(), Path::new("/dev/hidraw9")).unwrap();
+            // The receiver is gone for good and a keyboard of another maker
+            // sits in its port, with an interface 2 of its own.
+            let after = tempfile::tempdir().unwrap();
+            add_node(after.path(), "hidraw9", "0003:00003434:00000353", MOUSE_RECEIVER, "");
+            assert_eq!(HidrawHandler::find_by_identity_in(after.path(), &identity), None);
+        }
+
+        #[test]
+        fn the_listener_follows_the_mouse_through_a_replug_of_its_receiver() {
+            let keyboards = PathBuf::from("/dev/hidraw3");
+            let mut mouse_node = None;
+
+            // Connected: the manager's node is taken and remembered.
+            let dir = class_dir(&[("hidraw3", KEYBOARD_RECEIVER, ""), ("hidraw9", MOUSE_RECEIVER, "")]);
+            let held = PathBuf::from("/dev/hidraw9");
+            assert_eq!(
+                HidrawHandler::listener_node_in(dir.path(), Some(held.clone()), &mut mouse_node, None),
+                Some(held.clone())
+            );
+            assert!(mouse_node.is_some());
+
+            // The mouse's receiver is away: nothing to go back to, the
+            // listener keeps what it had (here its fallback, the keyboard's).
+            let away = class_dir(&[("hidraw3", KEYBOARD_RECEIVER, "")]);
+            assert_eq!(
+                HidrawHandler::listener_node_in(away.path(), None, &mut mouse_node, Some(keyboards.clone())),
+                Some(keyboards.clone())
+            );
+
+            // It is back under another number and the mouse has not linked
+            // yet: the listener goes to it, not to the keyboard's again.
+            let back = class_dir(&[("hidraw3", KEYBOARD_RECEIVER, ""), ("hidraw8", MOUSE_RECEIVER, "")]);
+            assert_eq!(
+                HidrawHandler::listener_node_in(back.path(), None, &mut mouse_node, Some(keyboards)),
+                Some(PathBuf::from("/dev/hidraw8"))
+            );
+        }
+
+        #[test]
+        fn a_manager_node_sysfs_cannot_describe_keeps_what_was_remembered() {
+            let dir = class_dir(&[("hidraw9", MOUSE_RECEIVER, "")]);
+            let mut mouse_node = HidrawHandler::node_identity_in(dir.path(), Path::new("/dev/hidraw9"));
+            let remembered = mouse_node.clone();
+            let unknown = PathBuf::from("/dev/hidraw42");
+            assert_eq!(
+                HidrawHandler::listener_node_in(dir.path(), Some(unknown.clone()), &mut mouse_node, None),
+                Some(unknown)
+            );
+            assert_eq!(mouse_node, remembered);
+        }
+
+        #[test]
+        fn nothing_known_means_auto_detect() {
+            let dir = class_dir(&[("hidraw3", KEYBOARD_RECEIVER, "")]);
+            assert_eq!(HidrawHandler::listener_node_in(dir.path(), None, &mut None, None), None);
+        }
+
+        #[test]
+        fn a_node_sysfs_cannot_describe_has_no_identity() {
+            let dir = class_dir(&[("hidraw3", "", "")]);
+            assert_eq!(HidrawHandler::node_identity_in(dir.path(), Path::new("/dev/hidraw3")), None);
+            assert_eq!(HidrawHandler::node_identity_in(dir.path(), Path::new("/dev/hidraw7")), None);
         }
     }
 }

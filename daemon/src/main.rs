@@ -1802,11 +1802,62 @@ where
 
 /// Whether `run_hidraw_loop` should retry immediately rather than opening the
 /// listener this cycle: `refresh_hidpp_button_diverts` found nothing this
-/// cycle, but the shared manager now reports a connected device path — set by
-/// a lazy connect inside `apply_thumbwheel_reporting`/`fetch_notification_indices`
-/// that ran later in the same cycle and never flipped `refreshed` (issue #192).
-fn should_retry_for_late_connect(refreshed: bool, manager_device_path: Option<&std::path::Path>) -> bool {
-    !refreshed && manager_device_path.is_some()
+/// cycle, but the shared manager connected while the cycle ran (a lazy connect
+/// inside `apply_thumbwheel_reporting`/`fetch_notification_indices`, or the
+/// battery updater), which never flipped `refreshed` (issue #192).
+///
+/// A connect is a moved connection generation, never a device path: the
+/// manager keeps its device when a reconnect finds nothing, so the path stays
+/// set for as long as an unplugged receiver is away (issue #225). Each connect
+/// moves the generation once, so the retry cannot repeat without a new one.
+fn should_retry_for_late_connect(refreshed: bool, generation_before: u64, generation_after: u64) -> bool {
+    !refreshed && generation_after != generation_before
+}
+
+/// Follow-up passes `run_hidraw_loop` makes after one event when its refresh
+/// did not reach a mouse the manager still holds.
+const MISSED_REFRESH_RETRIES: u8 = 5;
+/// Time between those passes; the listener stays open meanwhile.
+const MISSED_REFRESH_RETRY_DELAY: Duration = Duration::from_secs(1);
+
+/// Decides the follow-up passes after a refresh that missed a mouse the
+/// manager still holds: its node is there, it only did not answer this time.
+///
+/// A re-apply pass can miss a mouse that is awake. With a second receiver
+/// plugged in the scan then ends on that receiver's device, and a pass a
+/// second or two later finds the mouse. Without a follow-up the link reads
+/// asleep and the volatile diverts stay unapplied until some later event.
+///
+/// The budget keeps this from becoming a loop when the mouse stays silent:
+/// each follow-up spends one, and only an event (a wake, a hotplug) or a
+/// refresh that reached the mouse refills it. A receiver that is gone is not
+/// held at all, so it gets none (issue #225).
+#[derive(Debug)]
+struct MissedRefreshRetry {
+    left: u8,
+}
+
+impl MissedRefreshRetry {
+    fn new() -> Self {
+        Self {
+            left: MISSED_REFRESH_RETRIES,
+        }
+    }
+
+    /// Record one pass and say whether another should follow after
+    /// [`MISSED_REFRESH_RETRY_DELAY`]. `held`: the manager still holds a
+    /// device. `follow_up`: this pass was itself one of these follow-ups.
+    fn after_pass(&mut self, refreshed: bool, held: bool, follow_up: bool) -> bool {
+        let missed = !refreshed && held;
+        if !missed || !follow_up {
+            self.left = MISSED_REFRESH_RETRIES;
+        }
+        if !missed || self.left == 0 {
+            return false;
+        }
+        self.left -= 1;
+        true
+    }
 }
 
 /// Apply thumb-wheel divert from config and return the ThumbWheel feature index.
@@ -2361,7 +2412,19 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
     handler.set_gesture_tracker(gesture_tracker);
     handler.set_profile_source(replay.active_profile.clone(), replay.hardware_profiles.clone());
 
+    // Identity of the hidraw node the mouse was last reached on (see
+    // HidrawHandler::listener_node).
+    let mut mouse_node: Option<String> = None;
+    let mut missed_refresh = MissedRefreshRetry::new();
+    // Whether the cycle about to run is a follow-up to a refresh that missed.
+    let mut follow_up_cycle = false;
+
     loop {
+        // The manager's connection generation as this cycle starts, to tell
+        // a connect made during the cycle from a device it already held.
+        let generation_before = read_manager(&haptic_manager, |m| m.connection_generation())
+            .await
+            .unwrap_or(0);
         // Re-read the reassigned buttons each cycle so a config change is
         // picked up on the next reconnect (live changes go through ReloadConfig).
         let (remapped_cids, gesture_raw_xy) = config_for_divert
@@ -2379,7 +2442,7 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
         if let Some(path) = path {
             preferred_path = Some(path);
         }
-        {
+        let known = {
             use juhradiald::link_state::{report, LinkState, Transport};
             let (transport, index, known) = read_manager(&haptic_manager, |m| {
                 (m.connection_type(), m.device_index(), m.device_path().is_some())
@@ -2394,7 +2457,12 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
             } else {
                 report(LinkState::Offline, None);
             }
-        }
+            known
+        };
+        // A held mouse that did not answer this refresh is asked again shortly
+        // (see MissedRefreshRetry); the listener below stays open meanwhile.
+        let retry_missed_refresh = missed_refresh.after_pass(refreshed, known, follow_up_cycle);
+        follow_up_cycle = false;
         // A different mouse (or the first connect after startup without one)
         // selects its own `devices.<unit>` overrides; when they change the
         // button map, divert once more so the new map is live immediately.
@@ -2468,9 +2536,13 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
         // check the loop would open the listener and skip replay against the
         // stale "not refreshed" view (issue #192). Loop immediately so the
         // next pass re-reads the now-connected manager and divert/replay run
-        // against live state.
-        let late_connect_path = read_manager(&haptic_manager, |m| m.device_path()).await.flatten();
-        if should_retry_for_late_connect(refreshed, late_connect_path.as_deref()) {
+        // against live state. Only a connect made during this cycle counts:
+        // the device path alone stays set while the receiver is unplugged,
+        // and retrying on it never reaches the wait below (issue #225).
+        let generation_after = read_manager(&haptic_manager, |m| m.connection_generation())
+            .await
+            .unwrap_or(0);
+        if should_retry_for_late_connect(refreshed, generation_before, generation_after) {
             debug!("HID++ manager connected since last refresh; retrying hidraw loop immediately");
             continue;
         }
@@ -2495,9 +2567,8 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
         // open the other receiver, leaving the listener deaf. The manager
         // may also have been connected by the battery updater even when the
         // refresh above found nothing, so always prefer its live path.
-        if let Some(path) = read_manager(&haptic_manager, |m| m.device_path()).await.flatten() {
-            preferred_path = Some(path);
-        }
+        let manager_path = read_manager(&haptic_manager, |m| m.device_path()).await.flatten();
+        preferred_path = HidrawHandler::listener_node(manager_path, &mut mouse_node, preferred_path);
 
         // Try to open - use preferred path from HidppDevice if available
         // This ensures we listen on the same Bolt receiver where buttons were diverted
@@ -2546,6 +2617,11 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
                         info!("HID++ manager connection is stale; re-binding event listener");
                         None
                     }
+                    _ = sleep(MISSED_REFRESH_RETRY_DELAY), if retry_missed_refresh => {
+                        info!("The mouse did not answer the last refresh; asking again");
+                        follow_up_cycle = true;
+                        None
+                    }
                 };
                 handler.close();
 
@@ -2574,7 +2650,9 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
                         error!("HID++ I/O error: {}. Will retry...", e);
                     }
                     None => {
-                        info!("Device hotplug detected, refreshing HID++ button listener");
+                        if !follow_up_cycle {
+                            info!("Device hotplug detected, refreshing HID++ button listener");
+                        }
                         retry_immediately = true;
                     }
                 }
@@ -3746,18 +3824,88 @@ mod tests {
         // fetch_notification_indices) lazily connected the shared manager.
         // That connection never flips `refreshed`, so without a retry the
         // loop would open the listener and replay pointer state against the
-        // stale "not refreshed" view.
-        assert!(should_retry_for_late_connect(false, Some(Path::new("/dev/hidraw3"))));
+        // stale "not refreshed" view. The connect moved the generation.
+        assert!(should_retry_for_late_connect(false, 3, 4));
     }
 
     #[test]
     fn a_refreshed_cycle_never_needs_the_late_connect_retry() {
-        assert!(!should_retry_for_late_connect(true, Some(Path::new("/dev/hidraw3"))));
+        // Its own connect moved the generation; divert and replay ran on it.
+        assert!(!should_retry_for_late_connect(true, 3, 4));
+        assert!(!should_retry_for_late_connect(true, 4, 4));
     }
 
     #[test]
     fn no_manager_connection_at_all_needs_no_retry() {
-        assert!(!should_retry_for_late_connect(false, None));
+        assert!(!should_retry_for_late_connect(false, 0, 0));
+    }
+
+    // --- issue #225: busy loop while the receiver is away ---
+
+    #[test]
+    fn a_receiver_that_is_away_does_not_retry_immediately() {
+        // The receiver was unplugged: connect() found nothing this cycle, so
+        // the generation did not move. The manager keeps its old device and
+        // still reports its path, which is not a connect. Nothing connected,
+        // so the loop must go on to its wait.
+        assert!(!should_retry_for_late_connect(false, 4, 4));
+    }
+
+    // --- a refresh that misses a mouse the manager still holds ---
+
+    /// How many passes get scheduled after an event whose refresh missed, when
+    /// every follow-up misses too.
+    fn follow_ups_after_an_event_miss(retry: &mut MissedRefreshRetry) -> usize {
+        std::iter::once(retry.after_pass(false, true, false))
+            .chain((0..100).map(|_| retry.after_pass(false, true, true)))
+            .filter(|&again| again)
+            .count()
+    }
+
+    #[test]
+    fn missed_refresh_of_a_held_mouse_is_tried_again() {
+        // Seen on hardware with two receivers: the pass after a battery
+        // recovery ends on the keyboard's receiver, while the mouse answers a
+        // thumb-wheel write 0.2 s later. Without a follow-up the link read
+        // asleep for two minutes and nothing re-applied the diverts.
+        let mut retry = MissedRefreshRetry::new();
+        assert!(retry.after_pass(false, true, false));
+    }
+
+    #[test]
+    fn missed_refresh_follow_ups_are_bounded() {
+        // A mouse that stays silent must not turn this into a loop: that was
+        // issue #225.
+        let mut retry = MissedRefreshRetry::new();
+        assert_eq!(follow_ups_after_an_event_miss(&mut retry), usize::from(MISSED_REFRESH_RETRIES));
+        assert!(!retry.after_pass(false, true, true), "and it stays stopped");
+    }
+
+    #[test]
+    fn missed_refresh_budget_refills_when_the_mouse_answers() {
+        let mut retry = MissedRefreshRetry::new();
+        assert!(retry.after_pass(false, true, false));
+        assert!(retry.after_pass(false, true, true));
+        assert!(!retry.after_pass(true, true, true), "the mouse answered: nothing to follow up");
+        assert_eq!(follow_ups_after_an_event_miss(&mut retry), usize::from(MISSED_REFRESH_RETRIES));
+    }
+
+    #[test]
+    fn missed_refresh_budget_refills_on_a_new_event() {
+        let mut retry = MissedRefreshRetry::new();
+        assert_eq!(follow_ups_after_an_event_miss(&mut retry), usize::from(MISSED_REFRESH_RETRIES));
+        // A wake or a hotplug starts a pass of its own.
+        assert_eq!(follow_ups_after_an_event_miss(&mut retry), usize::from(MISSED_REFRESH_RETRIES));
+    }
+
+    #[test]
+    fn missed_refresh_gets_no_follow_up_when_nothing_is_held() {
+        // Receiver unplugged: its node is gone and the manager let go of the
+        // device, so there is nothing to ask again (issue #225). The same at
+        // startup with no mouse.
+        let mut retry = MissedRefreshRetry::new();
+        assert!(!retry.after_pass(false, false, false));
+        assert!(!retry.after_pass(false, false, true));
     }
 
     #[test]

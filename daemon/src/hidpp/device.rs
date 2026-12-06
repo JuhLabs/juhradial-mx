@@ -2340,6 +2340,22 @@ impl HidppDevice {
         self.last_receiver_error == Some(RECEIVER_ERR_CONNECT_FAIL)
     }
 
+    /// True when the hidraw node behind this handle no longer exists: the
+    /// receiver was unplugged, or the Bluetooth node was removed. No I/O.
+    /// Once the kernel has removed a node, poll(2) reports POLLERR and
+    /// POLLHUP on every fd still open on it, and that fd never reads or
+    /// writes again. A device that is asleep, or away on another Easy-Switch
+    /// host, keeps its node and reports neither.
+    pub fn node_gone(&self) -> bool {
+        let mut pfd = libc::pollfd {
+            fd: self.device.as_raw_fd(),
+            events: 0,
+            revents: 0,
+        };
+        let ready = unsafe { libc::poll(&mut pfd, 1, 0) };
+        ready > 0 && pfd.revents & (libc::POLLERR | libc::POLLHUP) != 0
+    }
+
     /// True when the last `divert_buttons` scan found the gesture button
     /// (CID 0x00C3). No I/O.
     pub fn gesture_button_seen(&self) -> bool {
@@ -3247,6 +3263,46 @@ fn host_switch_result(sent: Result<Vec<u8>, Option<u8>>, receiver_error: Option<
         return Err("The device is asleep or away".to_string());
     }
     Ok(())
+}
+
+#[cfg(test)]
+impl HidppDevice {
+    /// A device double on `device` (one end of a socket pair standing in for
+    /// the hidraw node), in receiver slot 1. Its only feature is the thumb
+    /// wheel, so a test can make it send a request.
+    pub(crate) fn for_test(device: File) -> Self {
+        Self {
+            device,
+            device_index: 0x01,
+            connection_type: ConnectionType::Bolt,
+            feature_table: std::collections::HashMap::new(),
+            haptic_supported: false,
+            haptic_feature_index: None,
+            mx4_haptic_supported: false,
+            mx4_haptic_feature_index: None,
+            dpi_supported: false,
+            dpi_feature_index: None,
+            dpi_caps: None,
+            smartshift_supported: false,
+            smartshift_feature_index: None,
+            smartshift_is_enhanced: false,
+            battery_supported: false,
+            battery_feature_index: None,
+            is_unified_battery: false,
+            reprog_controls_supported: false,
+            reprog_controls_version: 0,
+            reprog_controls_feature_index: None,
+            thumbwheel_supported: true,
+            thumbwheel_feature_index: Some(0x10),
+            controls: Vec::new(),
+            last_receiver_error: None,
+            unit_id: None,
+            firmware: None,
+            gesture_button_seen: false,
+            gesture_raw_xy_applied: false,
+            device_path: PathBuf::from("/dev/hidraw-test"),
+        }
+    }
 }
 
 #[cfg(test)]
