@@ -90,8 +90,8 @@ Item {
     readonly property var sideBtns: [
         { slot: "thumb", def: "radial_menu", label: qsTr("Actions ring"), nx: 0.656, ny: 0.644, cx: 0.93, cy: 0.87 },
         { slot: "horizontal_scroll", def: "scroll_left_right", label: qsTr("Thumb wheel"), nx: 0.619, ny: 0.320, cx: 0.11, cy: 0.10 },
-        { slot: "forward", def: "forward", label: qsTr("Forward"), nx: 0.730, ny: 0.347, cx: 0.96, cy: 0.24 },
-        { slot: "back", def: "back", label: qsTr("Back"), nx: 0.658, ny: 0.461, cx: 0.96, cy: 0.50 },
+        { slot: "forward", def: "forward", label: qsTr("Forward"), nx: 0.658, ny: 0.461, cx: 0.96, cy: 0.50 },
+        { slot: "back", def: "back", label: qsTr("Back"), nx: 0.730, ny: 0.347, cx: 0.96, cy: 0.24 },
         { slot: "gesture", def: "virtual_desktops", label: qsTr("Gesture"), nx: 0.569, ny: 0.567, cx: 0.13, cy: 0.87 }
     ]
     readonly property var mx3Btns: [
