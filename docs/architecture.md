@@ -72,7 +72,7 @@ flowchart TD
 | `dbus/` | The D-Bus service (`service.rs`), the single `#[interface]` impl (`interface.rs`), and init (`init.rs`). |
 | `battery.rs` | Background battery poller writing shared state. |
 | `macros.rs` (module) | Macro engine, recorder, trigger map, and storage. |
-| `profiles.rs` | Per-app hardware profiles (Flow) and `apply_hardware_profile`. |
+| `profiles.rs` | Per-app hardware profiles (Flow). |
 | `window_tracker.rs` | Focused-window resource-class source for Flow (Hyprland / X11 paths; KWin pushes via D-Bus). |
 | `presets.rs` | Desktop-portable presets resolved by `ExecutePreset`. |
 

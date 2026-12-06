@@ -3975,7 +3975,7 @@ mod tests {
         assert_eq!(live_thumbwheel_reporting(&config, &cell, &profiles), (true, false), "profile removed: global Volume");
     }
 
-    /// Same bytes as `profiles::apply_hardware_profile` for a profile mode,
+    /// The bytes the focus-change application writes for a profile mode,
     /// and the global state otherwise: hardware invert only for native
     /// Scroll, Volume/Zoom invert in software (issue #127).
     #[test]

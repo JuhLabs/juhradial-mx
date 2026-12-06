@@ -350,12 +350,7 @@ configure_hyprland() {
     RULES_CONTENT=""
     local docs="https://juhlabs.github.io/juhradial-mx/compositor-support/#hyprland"
     local ext target="" syntax="" version reason=""
-
-    # Hyprland 0.55+ loads hyprland.lua instead of hyprland.conf when it exists
-    if [ -f "$HYPR_CONFIG_DIR/hyprland.lua" ]; then
-        ext="lua"
-        target="$HYPR_CONFIG_DIR/hyprland.lua"
-        RULES_CONTENT='
+    local lua_rules='
 -- ######## JuhRadial MX - Radial Menu Overlay ########
 -- These rules ensure the radial menu appears correctly as an overlay
 hl.window_rule({
@@ -368,6 +363,20 @@ hl.window_rule({
     no_anim = true,
     border_size = 0,
 })'
+    version=$(hyprctl version -j 2>/dev/null | sed -n 's/.*"tag": *"v\([0-9][0-9.]*\).*/\1/p' | head -n 1)
+
+    # Hyprland 0.55+ loads hyprland.lua instead of hyprland.conf when it exists
+    if [ -f "$HYPR_CONFIG_DIR/hyprland.lua" ]; then
+        ext="lua"
+        target="$HYPR_CONFIG_DIR/hyprland.lua"
+        RULES_CONTENT="$lua_rules"
+    elif [ -n "$version" ] && [ "$(printf '%s\n' 0.57 "$version" | sort -V | head -n 1)" = "0.57" ]; then
+        # Hyprland 0.57 dropped hyprland.conf: rules written there, or already
+        # there, are never loaded. The user's config has to become
+        # hyprland.lua first; creating one here would replace their setup.
+        ext="lua"
+        RULES_CONTENT="$lua_rules"
+        reason="Hyprland $version no longer loads hyprland.conf; move your config to hyprland.lua first"
     else
         ext="conf"
         # Try dots-hyprland custom rules first (end-4/dots-hyprland structure)
@@ -378,7 +387,6 @@ hl.window_rule({
         fi
 
         # Hyprland 0.53 replaced windowrulev2 with rule blocks
-        version=$(hyprctl version -j 2>/dev/null | sed -n 's/.*"tag": *"v\([0-9][0-9.]*\).*/\1/p' | head -n 1)
         if [ -n "$version" ] && [ "$(printf '%s\n' 0.53 "$version" | sort -V | head -n 1)" = "0.53" ]; then
             syntax="block"
             RULES_CONTENT='
@@ -419,7 +427,9 @@ windowrulev2 = noanim, title:^(JuhRadial MX)$'
         return 0
     fi
 
-    if [ -z "$target" ]; then
+    if [ -n "$reason" ]; then
+        :
+    elif [ -z "$target" ]; then
         reason="no hyprland.lua or hyprland.conf in $HYPR_CONFIG_DIR"
     elif [ -z "$RULES_CONTENT" ]; then
         reason="hyprctl did not report the Hyprland version"

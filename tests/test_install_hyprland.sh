@@ -85,6 +85,28 @@ out="$(hypr "$h" 0.56.2)"
 grep -q '^WARN ' <<< "$out" && grep -q '^ok=false$' <<< "$out" || fail "stale rules: no warning: $out"
 [ "$(wc -l < "$cfg/hyprland.conf")" = 1 ] || fail "stale rules: hyprland.conf changed"
 
+# Hyprland 0.57 no longer loads hyprland.conf at all: nothing is written to
+# it, the user is told, and the Lua rules are shown for the config to come.
+h="$(home conf-057)"; cfg="$h/.config/hypr"
+echo '# user config' > "$cfg/hyprland.conf"
+out="$(hypr "$h" 0.57.2)"
+grep -q '^WARN .*0\.57' <<< "$out" && grep -q '^ok=false$' <<< "$out" || fail "conf 0.57: no warning: $out"
+[ "$(cat "$cfg/hyprland.conf")" = '# user config' ] || fail "conf 0.57: hyprland.conf changed"
+[ "$(ls "$cfg")" = hyprland.conf ] || fail "conf 0.57: files created: $(ls "$cfg")"
+grep -q 'hl.window_rule' <<< "$out" || fail "conf 0.57: Lua rules not shown: $out"
+
+# Rules that sit in a .conf file do not count on 0.57: Hyprland does not read them.
+h="$(home conf-057-rules)"; cfg="$h/.config/hypr"
+printf 'windowrule {\n    name = juhradial-overlay\n    match:title = ^(JuhRadial MX)$\n    float = on\n}\n' > "$cfg/hyprland.conf"
+out="$(hypr "$h" 0.57.2)"
+grep -q '^WARN ' <<< "$out" && grep -q '^ok=false$' <<< "$out" || fail "conf rules 0.57: reported as configured: $out"
+
+# hyprland.lua on 0.57 is handled as on 0.55 and 0.56.
+h="$(home lua-057)"; cfg="$h/.config/hypr"
+echo '-- user config' > "$cfg/hyprland.lua"
+out="$(hypr "$h" 0.57.2)"
+grep -q 'hl.window_rule' "$cfg/hyprland.lua" && grep -q '^ok=true$' <<< "$out" || fail "lua 0.57: rules not added: $out"
+
 # No way to add the rules: unknown version, no config, read-only config.
 h="$(home no-version)"; cfg="$h/.config/hypr"
 echo '# user config' > "$cfg/hyprland.conf"
@@ -103,12 +125,19 @@ chmod a-w "$cfg/hyprland.lua"
 out="$(hypr "$h" 0.56.2)"
 grep -q '^WARN ' <<< "$out" && grep -q '^ok=false$' <<< "$out" || fail "read-only: no warning: $out"
 
-# Hyprland's own parser on the generated configs, when it is installed.
+# Hyprland's own parser on the generated configs, when it is installed. From
+# 0.57 on it reads every file as Lua, so only an older Hyprland can check the
+# .conf rules.
 if command -v Hyprland > /dev/null; then
-    for f in "$lua_cfg" "$conf_cfg"; do
-        res="$(cd / && Hyprland --verify-config -c "$f" 2>&1 | sed -n '/Config parsing result/,$p')"
+    installed="$({ Hyprland --version 2>/dev/null || true; } | sed -n 's/^Hyprland \([0-9][0-9.]*\).*/\1/p' | head -n 1)"
+    files=("$lua_cfg")
+    if [ -n "$installed" ] && [ "$(printf '%s\n' 0.57 "$installed" | sort -V | head -n 1)" != "0.57" ]; then
+        files+=("$conf_cfg")
+    fi
+    for f in "${files[@]}"; do
+        res="$(cd / && { Hyprland --verify-config -c "$f" 2>&1 || true; } | sed -n '/Config parsing result/,$p')"
         grep -q 'config ok' <<< "$res" || fail "Hyprland rejects $f: $res"
     done
-    echo "checked with $(Hyprland --version | head -n 1)"
+    echo "checked ${#files[@]} generated config(s) with $(Hyprland --version | head -n 1)"
 fi
 echo "PASS: install.sh configure_hyprland"
