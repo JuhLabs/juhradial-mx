@@ -123,7 +123,10 @@ class RadialMenuPaintingMixin:
                 # Draw the pre-rendered 3D radial wheel image centered
                 img_x = cx - overlay_actions.RADIAL_IMAGE.width() / 2
                 img_y = cy - overlay_actions.RADIAL_IMAGE.height() / 2
+                p.save()
+                p.setOpacity(p.opacity() * self._ring_opacity())
                 p.drawPixmap(int(img_x), int(img_y), overlay_actions.RADIAL_IMAGE)
+                p.restore()
 
                 # Draw highlight on slices with active animation
                 highlights = getattr(self, 'slice_highlights', [0.0] * 8)
@@ -143,30 +146,7 @@ class RadialMenuPaintingMixin:
         else:
             # === Vector Mode (original) ===
             if not minimal:
-                outer_disc_r = self._get_outer_radius()
-                # Shadow
-                shadow_color = QColor(0, 0, 0, 100)
-                p.setBrush(QBrush(shadow_color))
-                p.setPen(Qt.PenStyle.NoPen)
-                p.drawEllipse(QPointF(cx + 4, cy + 6), outer_disc_r, outer_disc_r)
-
-                # Main background: the wheel skin's material, or the palette base
-                material = overlay_actions.WHEEL_MATERIAL
-                if material is not None:
-                    p.drawPixmap(int(cx - material.width() / 2),
-                                 int(cy - material.height() / 2), material)
-                else:
-                    base_color = QColor(overlay_actions.COLORS["base"])
-                    base_color.setAlpha(235)
-                    p.setBrush(QBrush(base_color))
-                    p.drawEllipse(QPointF(cx, cy), outer_disc_r, outer_disc_r)
-
-                # Border
-                border_color = QColor(overlay_actions.COLORS["surface2"])
-                border_color.setAlpha(150)
-                p.setPen(QPen(border_color, 2))
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawEllipse(QPointF(cx, cy), outer_disc_r, outer_disc_r)
+                self._draw_ring_background(p, cx, cy)
 
                 # Draw slices - clockwise entrance sweep during the bloom
                 for i in range(8):
@@ -224,6 +204,43 @@ class RadialMenuPaintingMixin:
             p.restore()
 
         p.end()
+
+    def _ring_opacity(self):
+        """Painter factor for the ring's background (radial.opacity). The
+        simplified wheel draws no ring, so its centre disc stays solid."""
+        return 1.0 if overlay_actions.MINIMAL_MODE else overlay_actions.RING_OPACITY
+
+    def _draw_ring_background(self, p, cx, cy):
+        """The vector ring's disc: shadow, fill (or the wheel skin's material)
+        and border, at the opacity the user chose (radial.opacity). Icons,
+        labels and highlights are drawn by the caller at full strength."""
+        outer_disc_r = self._get_outer_radius()
+        p.save()
+        p.setOpacity(p.opacity() * self._ring_opacity())
+        # Shadow
+        shadow_color = QColor(0, 0, 0, 100)
+        p.setBrush(QBrush(shadow_color))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawEllipse(QPointF(cx + 4, cy + 6), outer_disc_r, outer_disc_r)
+
+        # Main background: the wheel skin's material, or the palette base
+        material = overlay_actions.WHEEL_MATERIAL
+        if material is not None:
+            p.drawPixmap(int(cx - material.width() / 2),
+                         int(cy - material.height() / 2), material)
+        else:
+            base_color = QColor(overlay_actions.COLORS["base"])
+            base_color.setAlpha(235)
+            p.setBrush(QBrush(base_color))
+            p.drawEllipse(QPointF(cx, cy), outer_disc_r, outer_disc_r)
+
+        # Border
+        border_color = QColor(overlay_actions.COLORS["surface2"])
+        border_color.setAlpha(150)
+        p.setPen(QPen(border_color, 2))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawEllipse(QPointF(cx, cy), outer_disc_r, outer_disc_r)
+        p.restore()
 
     def _draw_3d_slice_highlight(self, p, cx, cy, index, progress=1.0):
         """Draw a translucent highlight on a slice for 3D mode, scaled by progress."""
@@ -1320,6 +1337,9 @@ class RadialMenuPaintingMixin:
             p.scale(scale, scale)
             p.translate(-cx, -cy)
 
+        # The centre disc is background too; its label below stays solid.
+        p.save()
+        p.setOpacity(p.opacity() * self._ring_opacity())
         if center_bg:
             # 3D themed center zone
             p.setBrush(QBrush(QColor(*center_bg)))
@@ -1339,6 +1359,7 @@ class RadialMenuPaintingMixin:
             p.setPen(QPen(border, 2))
             p.drawEllipse(QPointF(cx, cy), center_radius, center_radius)
             text_color = QColor(overlay_actions.COLORS["subtext1"])
+        p.restore()
 
         # Label text - show submenu item name if hovering one
         if self.submenu_active and self.highlighted_subitem >= 0:
