@@ -276,27 +276,92 @@ pub(crate) fn install_kwin_script(script: &str, plugin: &str) -> bool {
     ran
 }
 
-/// Path to the Hyprland `.socket2` event socket for this session.
-fn hyprland_socket2_path() -> Option<PathBuf> {
+/// Connect to the Hyprland `.socket2` event socket for this session.
+fn hyprland_connect() -> Option<(PathBuf, UnixStream)> {
     // session_var, like detect_desktop: the branch that lands here is picked
-    // from the session environment, so the signature has to come from the same
-    // place or the Hyprland arm resolves to nothing and tracking stops dead.
-    let sig = crate::actions::session_var("HYPRLAND_INSTANCE_SIGNATURE")?;
+    // from the session environment, so the signature comes from the same place.
     let runtime = std::env::var("XDG_RUNTIME_DIR").ok()?;
-    Some(PathBuf::from(runtime).join("hypr").join(sig).join(".socket2.sock"))
+    hyprland_connect_in(
+        &PathBuf::from(runtime).join("hypr"),
+        crate::actions::session_var("HYPRLAND_INSTANCE_SIGNATURE").as_deref(),
+    )
 }
+
+/// The event socket of the running Hyprland under its runtime directory
+/// (`hypr_dir`, one directory per instance), connected: the instance the
+/// session's signature names if it answers, otherwise the newest one that
+/// does.
+///
+/// The signature is not a fact to rely on at daemon start: UWSM publishes it
+/// after the desktop name (issue #216), many setups never export it to the
+/// systemd user environment at all, and after a compositor restart or crash
+/// the environment can still hold the previous one, whose directory and
+/// socket file may still be there. A socket that accepts is the fact.
+fn hyprland_connect_in(hypr_dir: &Path, signature: Option<&str>) -> Option<(PathBuf, UnixStream)> {
+    let named = signature
+        .filter(|s| !s.is_empty())
+        .map(|s| hypr_dir.join(s).join(".socket2.sock"));
+    let mut others: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(hypr_dir)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let socket = entry.ok()?.path().join(".socket2.sock");
+            Some((socket.metadata().ok()?.modified().ok()?, socket))
+        })
+        .collect();
+    others.sort_by_key(|(created, _)| std::cmp::Reverse(*created));
+    named
+        .into_iter()
+        .chain(others.into_iter().map(|(_, socket)| socket))
+        .find_map(|socket| UnixStream::connect(&socket).ok().map(|stream| (socket, stream)))
+}
+
+/// How often the window in front is asked for before giving up: right after
+/// the event socket accepts, the request socket may not answer yet.
+const HYPRLAND_ACTIVE_WINDOW_TRIES: u32 = 3;
+const HYPRLAND_ACTIVE_WINDOW_PAUSE: Duration = Duration::from_millis(200);
+/// How long one request waits for (more of) its reply.
+const HYPRLAND_REPLY_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// The class of the window in front, from Hyprland's request socket (the
 /// `.socket.sock` next to the event socket; one request per connection).
+/// Asked again a few times when the socket does not answer; an answer without
+/// a window (`{}`) is final.
 fn hyprland_active_class(events: &Path) -> Option<String> {
+    let reply = (0..HYPRLAND_ACTIVE_WINDOW_TRIES).find_map(|attempt| {
+        if attempt > 0 {
+            std::thread::sleep(HYPRLAND_ACTIVE_WINDOW_PAUSE);
+        }
+        hyprland_active_window_reply(events, HYPRLAND_REPLY_TIMEOUT)
+    })?;
+    parse_hyprland_active_class(&reply)
+}
+
+/// One `j/activewindow` request: the reply as soon as it is a whole JSON
+/// value, `None` when nothing came. Hyprland keeps the connection open after it has answered, so
+/// reading to the end of the stream only ever ends in the timeout (issue
+/// #216), and it serves this socket on its main thread, so the connection is
+/// closed the moment the reply is complete.
+fn hyprland_active_window_reply(events: &Path, timeout: Duration) -> Option<String> {
     use std::io::Read;
     let mut stream = UnixStream::connect(events.with_file_name(".socket.sock")).ok()?;
-    stream.set_read_timeout(Some(Duration::from_millis(500))).ok()?;
-    stream.set_write_timeout(Some(Duration::from_millis(500))).ok()?;
+    stream.set_read_timeout(Some(timeout)).ok()?;
+    stream.set_write_timeout(Some(timeout)).ok()?;
     stream.write_all(b"j/activewindow").ok()?;
-    let mut reply = String::new();
-    stream.read_to_string(&mut reply).ok()?;
-    parse_hyprland_active_class(&reply)
+    let mut reply = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(read) if read > 0 => reply.extend_from_slice(&chunk[..read]),
+            // End of stream or timeout: whatever came is the answer (text
+            // that is not JSON, such as an error message, is not asked for
+            // again); nothing at all is no answer.
+            _ => return (!reply.is_empty()).then(|| String::from_utf8_lossy(&reply).into_owned()),
+        }
+        if serde_json::from_slice::<serde_json::Value>(&reply).is_ok() {
+            return String::from_utf8(reply).ok();
+        }
+    }
 }
 
 /// `j/activewindow` answers a JSON object with the window's `class`, or `{}`.
@@ -309,46 +374,54 @@ fn parse_hyprland_active_class(reply: &str) -> Option<String> {
 /// Blocking Hyprland event loop: parses `activewindow>>CLASS,TITLE` lines and
 /// pushes the class. Reconnects with backoff until `tx` closes.
 fn hyprland_loop(tx: UnboundedSender<String>) {
-    let path = match hyprland_socket2_path() {
-        Some(p) => p,
-        None => {
-            tracing::warn!("Hyprland socket signature not found; window tracking disabled");
-            return;
-        }
-    };
+    hyprland_loop_with(tx, hyprland_connect, Duration::from_secs(2));
+}
 
+/// [`hyprland_loop`] with the socket lookup and the retry pause injected.
+fn hyprland_loop_with(
+    tx: UnboundedSender<String>,
+    connect: impl Fn() -> Option<(PathBuf, UnixStream)>,
+    retry: Duration,
+) {
+    let mut warned = false;
     loop {
         if tx.is_closed() {
             return;
         }
-        match UnixStream::connect(&path) {
-            Ok(stream) => {
-                tracing::info!("Connected to Hyprland event socket (per-app hardware profiles)");
-                // The event socket only reports changes: send the window in
-                // front now, like KWin's and xprop's first report, so the
-                // first switch after start is a real one.
-                if let Some(class) = hyprland_active_class(&path) {
-                    if tx.send(class).is_err() {
-                        return;
-                    }
-                }
-                let reader = BufReader::new(stream);
-                for line in reader.lines() {
-                    let line = match line {
-                        Ok(l) => l,
-                        Err(_) => break,
-                    };
-                    if let Some(rest) = line.strip_prefix("activewindow>>") {
-                        let class = rest.split(',').next().unwrap_or("").trim().to_lowercase();
-                        if !class.is_empty() && tx.send(class).is_err() {
-                            return;
-                        }
-                    }
+        // Hyprland may not be up yet when the daemon starts (issue #216):
+        // look for a running instance again each round instead of giving up
+        // for the daemon's lifetime.
+        let Some((path, stream)) = connect() else {
+            if !warned {
+                tracing::warn!("No running Hyprland answers on its event socket yet; window tracking starts when one does");
+                warned = true;
+            }
+            std::thread::sleep(retry);
+            continue;
+        };
+        tracing::info!("Connected to Hyprland event socket (per-app hardware profiles)");
+        // The event socket only reports changes: send the window in front
+        // now, like KWin's and xprop's first report, so the first switch
+        // after start is a real one.
+        if let Some(class) = hyprland_active_class(&path) {
+            if tx.send(class).is_err() {
+                return;
+            }
+        }
+        let reader = BufReader::new(stream);
+        for line in reader.lines() {
+            let line = match line {
+                Ok(l) => l,
+                Err(_) => break,
+            };
+            if let Some(rest) = line.strip_prefix("activewindow>>") {
+                let class = rest.split(',').next().unwrap_or("").trim().to_lowercase();
+                if !class.is_empty() && tx.send(class).is_err() {
+                    return;
                 }
             }
-            Err(e) => tracing::debug!(error = %e, "Hyprland socket connect failed; retrying"),
         }
-        std::thread::sleep(Duration::from_secs(2));
+        std::thread::sleep(retry);
     }
 }
 
@@ -1112,5 +1185,183 @@ exit 64
         assert_eq!(parse_hyprland_active_class("{}"), None, "no window in front");
         assert_eq!(parse_hyprland_active_class(r#"{"class": ""}"#), None);
         assert_eq!(parse_hyprland_active_class("unknown request"), None);
+    }
+
+    // --- Hyprland at startup (issue #216) ---
+
+    /// A stand-in for Hyprland's request socket (`.socket.sock`). Each entry
+    /// of `replies` serves one connection: `None` hangs up without a word,
+    /// `Some(text)` writes it and then KEEPS THE CONNECTION OPEN, as Hyprland
+    /// does. Returns the path of the event socket next to it and a counter of
+    /// the connections served.
+    fn hyprland_request_socket(
+        dir: &Path,
+        replies: Vec<Option<&'static str>>,
+    ) -> (PathBuf, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::io::Read;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let listener = std::os::unix::net::UnixListener::bind(dir.join(".socket.sock")).unwrap();
+        let served = std::sync::Arc::new(AtomicUsize::new(0));
+        let count = served.clone();
+        std::thread::spawn(move || {
+            let mut open = Vec::new();
+            for reply in replies {
+                let Ok((mut stream, _)) = listener.accept() else { return };
+                count.fetch_add(1, Ordering::SeqCst);
+                let Some(text) = reply else { continue };
+                let mut request = [0u8; 64];
+                let n = stream.read(&mut request).unwrap_or(0);
+                assert_eq!(&request[..n], b"j/activewindow");
+                // "|" in the text: the reply arrives in two writes.
+                for part in text.split('|') {
+                    stream.write_all(part.as_bytes()).unwrap();
+                    std::thread::sleep(Duration::from_millis(30));
+                }
+                open.push(stream);
+            }
+            std::thread::sleep(Duration::from_secs(5));
+        });
+        (dir.join(".socket2.sock"), served)
+    }
+
+    /// The stand-in keeps the connection open for 5 s and the reader would
+    /// wait 30 s for more: a reply taken when it is complete comes back far
+    /// inside either.
+    #[test]
+    fn hyprland_reply_is_taken_without_waiting_for_the_socket_to_close() {
+        let temp = tempfile::tempdir().unwrap();
+        let (events, served) =
+            hyprland_request_socket(temp.path(), vec![Some(r#"{"address": "0x55", "class": "SS14.Loader"}"#)]);
+        let started = std::time::Instant::now();
+        let reply = hyprland_active_window_reply(&events, Duration::from_secs(30)).unwrap();
+        assert!(started.elapsed() < Duration::from_secs(3), "waited {:?} for the connection to close", started.elapsed());
+        assert_eq!(parse_hyprland_active_class(&reply).as_deref(), Some("ss14.loader"));
+        assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn hyprland_no_window_in_front_is_answered_at_once_and_not_asked_again() {
+        let temp = tempfile::tempdir().unwrap();
+        let (events, served) = hyprland_request_socket(temp.path(), vec![Some("{}"), Some("{}")]);
+        assert_eq!(hyprland_active_class(&events), None);
+        assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 1, "an answer without a window is final");
+    }
+
+    #[test]
+    fn hyprland_first_query_is_asked_again_when_the_request_socket_is_not_ready() {
+        let temp = tempfile::tempdir().unwrap();
+        let (events, served) =
+            hyprland_request_socket(temp.path(), vec![None, Some(r#"{"class": "kitty"}"#)]);
+        assert_eq!(hyprland_active_class(&events).as_deref(), Some("kitty"));
+        assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
+    /// The reply is complete when it parses, not when the first bytes arrive.
+    #[test]
+    fn hyprland_reply_that_arrives_in_two_writes_is_read_whole() {
+        let temp = tempfile::tempdir().unwrap();
+        let (events, served) =
+            hyprland_request_socket(temp.path(), vec![Some(r#"{"address": "0x55", "cla|ss": "Kitty"}"#)]);
+        assert_eq!(hyprland_active_class(&events).as_deref(), Some("kitty"));
+        assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    /// One directory per Hyprland instance with its event socket. The
+    /// instance is running for as long as the returned listener lives; drop
+    /// it and the socket file stays behind, refusing connections, as after a
+    /// crash.
+    fn hyprland_instance(hypr_dir: &Path, signature: &str) -> (PathBuf, std::os::unix::net::UnixListener) {
+        let dir = hypr_dir.join(signature);
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join(".socket2.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        // Creation times apart, whatever the clock's resolution.
+        std::thread::sleep(Duration::from_millis(20));
+        (socket, listener)
+    }
+
+    fn connected(hypr_dir: &Path, signature: Option<&str>) -> Option<PathBuf> {
+        hyprland_connect_in(hypr_dir, signature).map(|(socket, _)| socket)
+    }
+
+    #[test]
+    fn hyprland_instance_is_the_one_the_signature_names() {
+        let temp = tempfile::tempdir().unwrap();
+        let (named, _named_running) = hyprland_instance(temp.path(), "aaaa_1_1");
+        let (_newer, _newer_running) = hyprland_instance(temp.path(), "bbbb_2_2");
+        assert_eq!(connected(temp.path(), Some("aaaa_1_1")), Some(named));
+    }
+
+    /// At daemon start the session may not have published the signature yet
+    /// (UWSM), may never export it to systemd, or may still hold the one of an
+    /// earlier compositor: the running instance is found all the same.
+    #[test]
+    fn hyprland_instance_is_found_without_a_usable_signature() {
+        let temp = tempfile::tempdir().unwrap();
+        assert_eq!(connected(temp.path(), None), None, "Hyprland is not up yet");
+        assert_eq!(connected(&temp.path().join("missing"), None), None);
+        let (_old, _old_running) = hyprland_instance(temp.path(), "old_1_1");
+        let (running, _running) = hyprland_instance(temp.path(), "new_2_2");
+        assert_eq!(connected(temp.path(), None), Some(running.clone()), "no signature: the newest instance");
+        assert_eq!(connected(temp.path(), Some("")), Some(running.clone()), "an empty signature is none");
+        assert_eq!(connected(temp.path(), Some("gone_0_0")), Some(running), "a signature whose instance is gone");
+    }
+
+    /// A crashed Hyprland leaves its directory and socket file behind. The
+    /// file is there but nobody answers: the instance that does is used,
+    /// whether the dead one is the one the signature names or just the newest.
+    #[test]
+    fn hyprland_instance_that_does_not_answer_is_passed_over() {
+        let temp = tempfile::tempdir().unwrap();
+        let (live, _live_running) = hyprland_instance(temp.path(), "live_1_1");
+        let (crashed, crashed_running) = hyprland_instance(temp.path(), "crashed_2_2");
+        drop(crashed_running);
+        assert!(crashed.exists(), "the socket file outlives the instance");
+        assert_eq!(connected(temp.path(), Some("crashed_2_2")), Some(live.clone()), "named by a stale signature");
+        assert_eq!(connected(temp.path(), None), Some(live), "newest, but dead");
+        let only_dead = tempfile::tempdir().unwrap();
+        drop(hyprland_instance(only_dead.path(), "dead_1_1"));
+        assert_eq!(connected(only_dead.path(), Some("dead_1_1")), None);
+    }
+
+    /// An answer that is not JSON is still an answer: it is not asked again.
+    #[test]
+    fn hyprland_reply_that_is_not_json_is_final() {
+        let temp = tempfile::tempdir().unwrap();
+        let (events, served) =
+            hyprland_request_socket(temp.path(), vec![Some("unknown request"), Some(r#"{"class": "kitty"}"#)]);
+        assert_eq!(hyprland_active_class(&events), None);
+        assert_eq!(served.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    /// With UWSM the instance signature reaches the session environment after
+    /// the daemon has started: the loop keeps asking instead of giving up.
+    #[test]
+    fn hyprland_loop_waits_for_a_signature_that_arrives_late() {
+        let temp = tempfile::tempdir().unwrap();
+        let events = temp.path().join(".socket2.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&events).unwrap();
+        std::thread::spawn(move || {
+            let Ok((mut stream, _)) = listener.accept() else { return };
+            stream.write_all(b"activewindow>>SS14.Loader,Space Station 14\n").unwrap();
+            std::thread::sleep(Duration::from_millis(50));
+        });
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                hyprland_loop_with(
+                    tx,
+                    || {
+                        (asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 2)
+                            .then(|| (events.clone(), UnixStream::connect(&events).unwrap()))
+                    },
+                    Duration::from_millis(10),
+                );
+            });
+            assert_eq!(rx.blocking_recv().as_deref(), Some("ss14.loader"));
+            rx.close();
+        });
+        assert!(asked.load(std::sync::atomic::Ordering::SeqCst) >= 3);
     }
 }
