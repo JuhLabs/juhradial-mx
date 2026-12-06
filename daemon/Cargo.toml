@@ -58,8 +58,8 @@ default = []
 [dev-dependencies]
 # Performance benchmarks
 criterion = "0.8"
-# Isolated peer-to-peer D-Bus coverage for the native KWin scripting client.
-zbus = { version = "5", features = ["p2p"] }
+# Isolated D-Bus peers for KWin scripting and bus ownership tests.
+zbus = { version = "5", features = ["bus-impl"] }
 
 [[bench]]
 name = "latency"

@@ -274,10 +274,8 @@ pub fn cursor_backend(kwin_owned: bool) -> CursorBackend {
 }
 
 /// Keep `availability` in sync with `org.kde.KWin` ownership for the life of the
-/// connection. Initializes from `NameHasOwner`, then follows `NameOwnerChanged`
-/// (filtered to KWin) and re-queries on each change so a KWin restart is
-/// reflected. Best-effort: on a D-Bus error it logs and keeps the last known
-/// state rather than forcing the flag to false.
+/// connection. Query current ownership at startup and on each change, keeping
+/// the last known state if a query fails.
 pub async fn run_kwin_watcher(connection: zbus::Connection, availability: KWinAvailability) {
     let proxy = match zbus::fdo::DBusProxy::new(&connection).await {
         Ok(p) => p,
@@ -295,6 +293,12 @@ pub async fn run_kwin_watcher(connection: zbus::Connection, availability: KWinAv
         }
     };
 
+    // Subscribe before taking the snapshot: KWin may start during login
+    // while NameHasOwner is in flight. Its signal must already be queued.
+    let subscription = proxy
+        .receive_name_owner_changed_with_args(&[(0u8, KWIN_BUS_NAME)])
+        .await;
+
     match proxy.name_has_owner(kwin.clone()).await {
         Ok(owned) => {
             availability.set_owned(owned);
@@ -306,11 +310,7 @@ pub async fn run_kwin_watcher(connection: zbus::Connection, availability: KWinAv
         Err(e) => tracing::warn!(error = %e, "KWin watcher: initial NameHasOwner failed"),
     }
 
-    // Server-side filter to NameOwnerChanged where arg0 (the name) is KWin.
-    let mut stream = match proxy
-        .receive_name_owner_changed_with_args(&[(0u8, KWIN_BUS_NAME)])
-        .await
-    {
+    let mut stream = match subscription {
         Ok(s) => s,
         Err(e) => {
             tracing::warn!(error = %e, "KWin watcher: could not watch NameOwnerChanged; KWin state is point-in-time only");
