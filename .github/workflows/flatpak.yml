@@ -9,7 +9,6 @@ on:
     branches: [main, master]
     paths:
       - 'packaging/org.juhlabs.JuhRadialMX.yaml'
-      - 'packaging/cargo-sources.json'
       - 'packaging/flatpak/**'
       - 'packaging/flatpak-*.py'
       - 'packaging/python-sources.json'
@@ -20,7 +19,6 @@ on:
   pull_request:
     paths:
       - 'packaging/org.juhlabs.JuhRadialMX.yaml'
-      - 'packaging/cargo-sources.json'
       - 'packaging/flatpak/**'
       - 'packaging/flatpak-*.py'
       - 'packaging/python-sources.json'
@@ -74,7 +72,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check that cargo-sources.json matches daemon/Cargo.lock
+      - name: Generate cargo-sources.json from daemon/Cargo.lock
         run: |
           git init --quiet "$RUNNER_TEMP/fbt"
           git -C "$RUNNER_TEMP/fbt" fetch --quiet --depth 1 https://github.com/flatpak/flatpak-builder-tools 9d86d336a39b9af38b86f114b6ce5820fe260f91
@@ -82,8 +80,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet aiohttp tomlkit toml
           "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP/fbt/cargo/flatpak-cargo-generator.py" \
-            daemon/Cargo.lock -o "$RUNNER_TEMP/cargo-sources.json"
-          diff -q "$RUNNER_TEMP/cargo-sources.json" packaging/cargo-sources.json
+            daemon/Cargo.lock -o packaging/cargo-sources.json
 
       - name: Shell checks
         run: |

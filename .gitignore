@@ -60,3 +60,6 @@ settings-qt/.venv/
 # Secrets (never commit)
 .env
 .env.*
+
+# Flatpak: generated from daemon/Cargo.lock (packaging/FLATPAK.md)
+packaging/cargo-sources.json

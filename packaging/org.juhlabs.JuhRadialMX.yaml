@@ -126,8 +126,9 @@ modules:
         url: https://files.pythonhosted.org/packages/38/6b/61a3f8d8c5e1e49a6cddccafc4015cc1c0021360ab0acb4080e7a423644a/cryptography-50.0.2-cp311-abi3-manylinux_2_28_aarch64.whl
         sha256: f9f6143a8c75945eb960d9eb98905a441394abfa24afaae239d514ffb2586480
 
-  # Rust daemon. The crates come from packaging/cargo-sources.json, which is
-  # generated from daemon/Cargo.lock (see packaging/FLATPAK.md for the command).
+  # Rust daemon. The crates come from packaging/cargo-sources.json, which is not
+  # committed: CI generates it from daemon/Cargo.lock before the build, and
+  # packaging/FLATPAK.md has the command for local builds.
   - name: juhradiald
     buildsystem: simple
     build-commands:
