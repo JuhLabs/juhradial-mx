@@ -865,8 +865,12 @@ async fn run_grabbed(
 
     let mut device = Device::open(path)?;
 
-    // Build the virtual keyboard mirroring the real device's key set, THEN grab,
-    // once no key is held (a key held across the grab would stay down).
+    // Grab once no key is held (a key held across the grab would stay down),
+    // THEN build the virtual keyboard mirroring the real device's key set: a
+    // wait that ends without a grab must not have created an input node, or
+    // every retry would add and remove one. An error after the grab drops
+    // `device`, which releases it.
+    device = crate::evdev::grab_when_released(path, &device).await?;
     let mut vdev = {
         let mut builder = VirtualDevice::builder()?.name("JuhRadial Virtual Keyboard");
         if let Some(keys) = device.supported_keys() {
@@ -874,7 +878,6 @@ async fn run_grabbed(
         }
         builder.build()?
     };
-    device = crate::evdev::grab_when_released(path, &device).await?;
 
     let mut events = device.into_event_stream()?;
     // Batch events between SYN_REPORT frames (emit auto-appends SYN_REPORT),
