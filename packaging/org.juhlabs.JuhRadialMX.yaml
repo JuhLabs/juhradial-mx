@@ -54,7 +54,6 @@ finish-args:
   # the battery state from UPower, global shortcuts and the tray.
   - --talk-name=org.kde.KWin
   - --talk-name=org.kde.kglobalaccel
-  - --talk-name=org.kde.plasmashell
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.freedesktop.UPower
   - --talk-name=org.kde.StatusNotifierWatcher

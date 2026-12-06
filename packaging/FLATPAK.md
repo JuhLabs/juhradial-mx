@@ -24,7 +24,7 @@ Behaviour that depends on the host compositor is unchanged: KWin scripting, GNOM
 
 ### Desktop actions without leaving the sandbox
 
-The Flatpak does not use `flatpak-spawn` and does not ask for `org.freedesktop.Flatpak`, so it has no supported way to start host programs. That is not the same as being sealed in: the permissions below (KWin and plasmashell on the session bus, the X11 socket, `--device=all`) each give the app ways out of the sandbox, and each exists for a feature (see the permissions table and the paragraph under it). Treat the sandbox as packaging and tidiness, not as a security boundary.
+The Flatpak does not use `flatpak-spawn` and does not ask for `org.freedesktop.Flatpak`, so it has no supported way to start host programs. That is not the same as being sealed in: the permissions below (KWin on the session bus, the X11 socket, `--device=all`) each give the app ways out of the sandbox, and each exists for a feature (see the permissions table and the paragraph under it). Treat the sandbox as packaging and tidiness, not as a security boundary.
 
 - Screenshots use the Screenshot portal. "Files" opens a directory chooser and hands the chosen directory to the OpenURI portal, so no home or filesystem access is granted.
 - Login startup uses the Background portal; only the portal's confirmed answer changes the switch. It is off by default in the Flatpak.
@@ -36,12 +36,12 @@ The Flatpak does not use `flatpak-spawn` and does not ask for `org.freedesktop.F
 
 | Permission | Why |
 |---|---|
-| `--socket=wayland`, `--share=ipc`, `--device=dri` | overlay and Settings windows |
+| `--socket=wayland`, `--share=ipc` | overlay and Settings windows |
 | `--socket=x11` | the overlay positions itself through XWayland. `--socket=fallback-x11` would not expose the X socket when Wayland is available, so the overlay would lose positioning. The Settings window runs natively on Wayland |
-| `--device=all` | `/dev/hidraw*` (HID++), `/dev/input/event*`, `/dev/uinput` (ydotool). `--device=input` (newer Flatpak) only covers `/dev/input` and uinput, not hidraw, and there is no narrower hidraw permission, so the daemon cannot see the mouse without this. It only makes the nodes visible; the host's udev permissions still decide whether they can be opened |
+| `--device=all` | the GPU for the overlay, `/dev/hidraw*` (HID++), `/dev/input/event*`, `/dev/uinput` (ydotool). `--device=input` (newer Flatpak) only covers `/dev/input` and uinput, not hidraw, and there is no narrower hidraw permission, so the daemon cannot see the mouse without this. It only makes the nodes visible; the host's udev permissions still decide whether they can be opened |
 | `--share=network` | Logitech Flow finds peers on the LAN and pairs with them over HTTP |
 | `--own-name=org.kde.juhradialmx`, `--own-name=org.kde.juhradialmx.*` | the daemon's D-Bus name |
-| `--talk-name=org.kde.KWin`, `org.kde.kglobalaccel`, `org.kde.plasmashell`, `org.freedesktop.Notifications`, `org.freedesktop.UPower`, `org.kde.StatusNotifierWatcher` | cursor position and window tracking through KWin scripts, global shortcuts, notifications, battery, tray |
+| `--talk-name=org.kde.KWin`, `org.kde.kglobalaccel`, `org.freedesktop.Notifications`, `org.freedesktop.UPower`, `org.kde.StatusNotifierWatcher` | cursor position and window tracking through KWin scripts, global shortcuts, notifications, battery, tray |
 | `--talk-name=org.freedesktop.ScreenSaver`, `--talk-name=org.mpris.MediaPlayer2.*` | the lock action and media controls |
 
 Not requested: any `--filesystem`, `--socket=session-bus`, `--talk-name=org.freedesktop.Flatpak`, `flatpak-spawn`. KWin reads the script file the daemon writes from `$XDG_RUNTIME_DIR/app/org.juhlabs.JuhRadialMX`, which Flatpak already shares with the host at the same path; the supervisor points `TMPDIR` there.
@@ -49,7 +49,6 @@ Not requested: any `--filesystem`, `--socket=session-bus`, `--talk-name=org.free
 Honestly, what each of the powerful permissions can do and why it is there:
 
 - `org.kde.KWin`: the daemon loads a KWin script to read the cursor position and active window. KWin scripts run in the compositor, outside the sandbox, and can call other D-Bus services on the host. Needed for cursor and window tracking on Plasma.
-- `org.kde.plasmashell`: used to evaluate scripts in the shell for panel and tray integration. The same caveat applies: it runs code in a host process.
 - `--socket=x11`: the overlay positions itself through XWayland. An X11 client can see keyboard and pointer input of other X11 clients.
 - `--device=all`: Flatpak has no narrower permission for `/dev/hidraw*`. It exposes every device node the host's udev rules allow the user to open (mice, keyboards, input devices, and the GPU).
 
@@ -95,14 +94,21 @@ python3 tests/test_flow_xdg.py
 python3 tests/test_overlay_config_paths.py
 ```
 
-### Updating the Rust crates
+### Rust crates (`cargo-sources.json`)
 
-`packaging/cargo-sources.json` has to match `daemon/Cargo.lock`; CI fails when it does not. Regenerate it after a dependency change:
+`packaging/cargo-sources.json` is generated from `daemon/Cargo.lock` and is not committed (it is in `.gitignore`), so a Cargo.lock update never leaves it stale. CI generates it before the build. For a local build, generate it first and again after every dependency change:
 
 ```bash
 git clone https://github.com/flatpak/flatpak-builder-tools
+pip install aiohttp tomlkit toml
 python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py daemon/Cargo.lock -o packaging/cargo-sources.json
 ```
+
+CI uses flatpak-builder-tools at the commit pinned in `.github/workflows/flatpak.yml`.
+
+### Python wheels need a manual bump
+
+The Python wheels are pinned by URL and hash, so Dependabot and the OSV scan cannot see them: `cryptography`, `cffi` and `pycparser` in the manifest, and `requests`, `urllib3`, `zeroconf` and the others in `python-sources.json`. When a security advisory or a new release comes out for one of them, update the URL and hash by hand.
 
 ### Building a release
 
