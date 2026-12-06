@@ -2728,7 +2728,7 @@ async fn run_evdev_loop(
 
     loop {
         // Try to find and connect to the device
-        match EvdevHandler::find_device() {
+        match EvdevHandler::find(false).await {
             Ok(device_info) => {
                 logged_waiting = false;
                 info!(
@@ -2861,7 +2861,7 @@ async fn run_generic_evdev_loop(
         }
 
         // Try to find any generic mouse
-        match EvdevHandler::find_any_mouse() {
+        match EvdevHandler::find(true).await {
             Ok(device_info) => {
                 logged_waiting = false;
                 info!(
