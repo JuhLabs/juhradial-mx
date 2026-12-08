@@ -9,6 +9,8 @@ Uses XWayland platform for window positioning (Wayland doesn't allow app-control
 SPDX-License-Identifier: GPL-3.0
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, PROFILES_FILE
+
 import os
 import sys
 import ctypes
@@ -1105,9 +1107,12 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
         try:
             if cmd_type == "exec":
                 try:
-                    cmd_args = shlex.split(cmd)
+                    cmd_args = (["juhradial-run-command", "--exec", cmd]
+                                if os.environ.get("FLATPAK_ID") else shlex.split(cmd))
                     subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                        cmd_args, stdout=subprocess.DEVNULL,
+                        stderr=(None if os.environ.get("FLATPAK_ID")
+                                else subprocess.DEVNULL),
                     )
                 except ValueError as e:
                     print(f"Invalid command syntax: {cmd} - {e}")
@@ -1122,7 +1127,9 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
                     )
             elif cmd_type == "emoji":
                 import shutil
-                if shutil.which("plasma-emojier"):
+                if os.environ.get("FLATPAK_ID"):
+                    emoji_cmd = ["juhradial-run-command", "--emoji"]
+                elif shutil.which("plasma-emojier"):
                     emoji_cmd = ["plasma-emojier"]
                 elif shutil.which("gnome-characters"):
                     emoji_cmd = ["gnome-characters"]
@@ -1169,9 +1176,12 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
         try:
             if cmd_type == "exec":
                 try:
-                    cmd_args = shlex.split(cmd)
+                    cmd_args = (["juhradial-run-command", "--exec", cmd]
+                                if os.environ.get("FLATPAK_ID") else shlex.split(cmd))
                     subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                        cmd_args, stdout=subprocess.DEVNULL,
+                        stderr=(None if os.environ.get("FLATPAK_ID")
+                                else subprocess.DEVNULL),
                     )
                 except ValueError as e:
                     print(f"Invalid command syntax: {cmd} - {e}")
@@ -1497,7 +1507,7 @@ def tray_icon_wanted():
     (low battery) still arrive through notify-send."""
     import json
     try:
-        cfg = json.loads((Path.home() / ".config" / "juhradial" / "config.json").read_text())
+        cfg = json.loads((CONFIG_FILE).read_text())
         return bool((cfg.get("app") or {}).get("show_tray_icon", True))
     except (OSError, ValueError, AttributeError):
         return True
@@ -1510,7 +1520,7 @@ def follow_tray_setting(app, tray):
     Settings saves config.json atomically (temp file + rename), which drops a
     file watch, so watch the directory and re-read after a short debounce.
     """
-    folder = str(Path.home() / ".config" / "juhradial")
+    folder = str(CONFIG_DIR)
     watcher = QFileSystemWatcher([folder], app)
     debounce = QTimer(app)
     debounce.setSingleShot(True)
@@ -1527,7 +1537,7 @@ def follow_flow_setting():
     imported only once Flow is on (it needs python-cryptography)."""
     import json
     try:
-        cfg = json.loads((Path.home() / ".config" / "juhradial" / "config.json").read_text())
+        cfg = json.loads((CONFIG_FILE).read_text())
         wanted = bool((cfg.get("flow") or {}).get("enabled", False))
     except (OSError, ValueError, AttributeError):
         return
@@ -1717,9 +1727,7 @@ if __name__ == "__main__":
     # which deadlocks inside a PyQt6 process. Read JSON directly.
     try:
         import json as _json
-        _cfg_path = os.path.join(
-            os.path.expanduser("~"), ".config", "juhradial", "config.json"
-        )
+        _cfg_path = str(CONFIG_FILE)
         with open(_cfg_path) as _f:
             _cfg = _json.load(_f)
         if _cfg.get("flow", {}).get("enabled", False):

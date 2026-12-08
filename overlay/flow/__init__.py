@@ -20,6 +20,8 @@ Sharded into:
   flow/juhflow_bridge.py  - JuhFlow Mac/Win companion app bridge (TCP port 59872)
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, DATA_DIR
+
 import logging
 from typing import Optional, Callable
 
@@ -160,7 +162,7 @@ def start_flow_server(on_host_change: Callable[[int], None] = None) -> FlowServe
         try:
             import json
             from pathlib import Path
-            cfg_path = Path.home() / ".config" / "juhradial" / "config.json"
+            cfg_path = CONFIG_FILE
             cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
             edge_on = cfg.get("flow", {}).get("edge_trigger", True)
         except Exception:
@@ -248,7 +250,7 @@ def start_flow_server(on_host_change: Callable[[int], None] = None) -> FlowServe
             try:
                 import json as _json
                 from pathlib import Path as _Path
-                _cp = _Path.home() / ".config" / "juhradial" / "config.json"
+                _cp = CONFIG_FILE
                 flow_cfg = _json.loads(_cp.read_text()).get("flow", {})
             except Exception:
                 pass
@@ -286,7 +288,7 @@ def _read_flow_config():
     try:
         import json
         from pathlib import Path
-        cfg_path = Path.home() / ".config" / "juhradial" / "config.json"
+        cfg_path = CONFIG_FILE
         return json.loads(cfg_path.read_text()).get("flow", {}) or {}
     except Exception:
         return {}
@@ -322,7 +324,7 @@ def update_indicator_direction(direction=None):
         try:
             import json as _json
             from pathlib import Path as _Path
-            _cp = _Path.home() / ".config" / "juhradial" / "config.json"
+            _cp = CONFIG_FILE
             direction = _json.loads(_cp.read_text()).get("flow", {}).get("direction", "right")
         except Exception:
             direction = "right"

@@ -246,7 +246,9 @@ B.Popup {
         Text {
             width: parent.width; wrapMode: Text.WordWrap
             visible: ed.kind === "command"
-            text: qsTr("Runs through the shell, like a terminal would.")
+            text: Backend.isFlatpak
+                  ? qsTr("Runs inside the Flatpak. Host programs and files are not available.")
+                  : qsTr("Runs through the shell, like a terminal would.")
             color: Theme.textMuted; font.family: Theme.fontUI; font.pixelSize: Theme.fsMicro
         }
 

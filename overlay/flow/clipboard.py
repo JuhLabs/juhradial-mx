@@ -1,5 +1,7 @@
 """Clipboard helpers for Flow (supports Wayland and X11)"""
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, DATA_DIR
+
 import json
 import logging
 import subprocess
@@ -8,7 +10,7 @@ from pathlib import Path
 
 logger = logging.getLogger("juhradial.flow.clipboard")
 
-_CFG_PATH = Path.home() / ".config" / "juhradial" / "config.json"
+_CFG_PATH = CONFIG_FILE
 
 
 def sharing_enabled() -> bool:

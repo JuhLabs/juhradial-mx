@@ -8,6 +8,8 @@ Themes affect both components when changed in settings.
 SPDX-License-Identifier: GPL-3.0
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, PROFILES_FILE
+
 import json
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Tuple
@@ -520,7 +522,7 @@ DEFAULT_THEME = "phosphor"
 
 def load_theme_name() -> str:
     """Load theme name from config file"""
-    config_path = Path.home() / ".config" / "juhradial" / "config.json"
+    config_path = CONFIG_FILE
     theme_name = DEFAULT_THEME
 
     try:
