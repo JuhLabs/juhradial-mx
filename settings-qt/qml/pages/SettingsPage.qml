@@ -242,6 +242,18 @@ Item {
                         }
                     }
                     SettingRow {
+                        label: qsTr("Ring opacity")
+                        desc: Backend.isKde ? qsTr("How solid the ring's background is. Icons and labels stay solid. With \"%1\" on, what shows through is frosted").arg(qsTr("Menu background blur"))
+                                            : qsTr("How solid the ring's background is. Icons and labels stay solid")
+                        enabled: !page.minimal
+                        Slider {
+                            width: 200; from: 40; to: 100; stepSize: 5; showValue: true; suffix: "%"
+                            accessibleName: qsTr("Ring opacity")
+                            value: Backend.get("radial.opacity", 100)
+                            onCommitted: (v) => Backend.setLocal("radial.opacity", Math.round(v))
+                        }
+                    }
+                    SettingRow {
                         label: qsTr("Menu background blur")
                         desc: Backend.isKde ? qsTr("Frost what is behind the ring")
                                             : qsTr("Only KDE Plasma can frost the background behind the ring")

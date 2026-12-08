@@ -268,3 +268,140 @@ if __name__ == "__main__":
                 print(f"FAIL {name}")
                 traceback.print_exc()
     sys.exit(1 if failures else 0)
+
+
+# --- issue #224: native X11 outside KDE and GNOME at devicePixelRatio 2 ------
+#
+# Qt's xcb plugin keeps every screen's native origin and gives it 1/dpr of its
+# native size. A raw X pointer position is therefore a valid Qt coordinate
+# only in a monitor's top-left corner; passed to QWidget.move() it lands at
+# origin + dpr * (cursor - origin).
+
+import os  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, os.fspath(Path(__file__).resolve().parents[1] / "overlay"))
+
+import overlay_cursor as oc  # noqa: E402
+
+# The reporter's six screens as QScreen.geometry() gave them (Cinnamon, X11,
+# Xft.dpi 192, devicePixelRatio 2.0): name, x, y, width, height.
+ISSUE224_SCREENS = [
+    ("DP-2", 7680, 4320, 1920, 1080),
+    ("DP-6", 11520, 2160, 1920, 1080),
+    ("DP-0", 3840, 4320, 1920, 1080),
+    ("DP-4", 11520, 4320, 1920, 1080),
+    ("DP-1-2", 0, 0, 3840, 2160),
+    ("DP-1-1-8", 7680, 2160, 1920, 1080),
+]
+# The same layout at 96 dpi: Qt geometry is the native geometry.
+ISSUE224_SCREENS_UNSCALED = [(n, x, y, w * 2, h * 2) for n, x, y, w, h in ISSUE224_SCREENS]
+
+
+def _qt_from_native(x, y, screens, dpr):
+    """QCursor.pos() for a native X pointer position."""
+    for _name, sx, sy, w, h in screens:
+        if sx <= x < sx + w * dpr and sy <= y < sy + h * dpr:
+            return (sx + int((x - sx) / dpr + 0.5), sy + int((y - sy) / dpr + 0.5))
+    return None
+
+
+def _native_from_qt(x, y, screens, dpr):
+    """Where the X server shows a point handed to QWidget.move()."""
+    for _name, sx, sy, w, h in screens:
+        if sx <= x < sx + w and sy <= y < sy + h:
+            return (sx + (x - sx) * dpr, sy + (y - sy) * dpr)
+    return None
+
+
+class _FakeScreen:
+    def __init__(self, x, y, w, h):
+        from PyQt6.QtCore import QRect
+        self._rect = QRect(x, y, w, h)
+
+    def geometry(self):
+        return self._rect
+
+
+def _pointer(monkeypatch, native, screens, dpr):
+    """Put the X pointer at `native`: the raw reading returns it, and Qt
+    (QCursor.pos() and the screen list, as the real readers use them) sees
+    it the way the xcb plugin would."""
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtGui import QCursor
+    from PyQt6.QtWidgets import QApplication
+
+    qt = _qt_from_native(*native, screens, dpr) or (0, 0)
+    app = type("App", (), {"screens": lambda self: [_FakeScreen(x, y, w, h) for _n, x, y, w, h in screens]})()
+    monkeypatch.setattr(oc, "get_cursor_position_xwayland", lambda: native)
+    monkeypatch.setattr(QCursor, "pos", staticmethod(lambda: QPoint(*qt)))
+    monkeypatch.setattr(QApplication, "instance", staticmethod(lambda: app))
+
+
+def test_issue224_model_matches_the_reporters_measurement():
+    # xdotool said 13711, 4788 where QCursor.pos() said 12616, 4554.
+    assert _qt_from_native(13711, 4788, ISSUE224_SCREENS, 2) == (12616, 4554)
+
+
+def test_issue224_ring_is_centred_on_the_cursor(monkeypatch):
+    # The measured press: pointer at 5452, 4961 on DP-0. With the raw
+    # position the ring centre came out at 7064, 5602.
+    cursor = (5452, 4961)
+    _pointer(monkeypatch, cursor, ISSUE224_SCREENS, 2)
+    centre = _native_from_qt(*oc.get_cursor_position_for_move(), ISSUE224_SCREENS, 2)
+    assert abs(centre[0] - cursor[0]) <= 1 and abs(centre[1] - cursor[1]) <= 1, centre
+
+
+def test_issue224_every_screen_of_the_layout(monkeypatch):
+    for _name, sx, sy, w, h in ISSUE224_SCREENS:
+        # The last point is the screen's last native pixel, where a pointer
+        # pushed against the right or bottom edge sits. Qt rounds half up,
+        # so it reports that pixel one past its own screen (measured on
+        # Xvfb, Qt 6.11: native 3839,2159 reads 1920,1080 on 1920x1080).
+        for fx, fy in [(0.0, 0.0), (0.5, 0.5), (0.9, 0.3), (0.999, 0.999), (1.0, 0.5), (0.5, 1.0), (1.0, 1.0)]:
+            cursor = (min(sx + int(w * 2 * fx), sx + w * 2 - 1), min(sy + int(h * 2 * fy), sy + h * 2 - 1))
+            if cursor == (0, 0):
+                continue  # QCursor.pos() at the origin is taken for "no answer"
+            _pointer(monkeypatch, cursor, ISSUE224_SCREENS, 2)
+            centre = _native_from_qt(*oc.get_cursor_position_for_move(), ISSUE224_SCREENS, 2)
+            assert centre is not None, f"{cursor} is on no Qt screen"
+            assert abs(centre[0] - cursor[0]) <= 1 and abs(centre[1] - cursor[1]) <= 1, (cursor, centre)
+
+
+def test_issue224_nothing_changes_without_scaling(monkeypatch):
+    # 96 dpi: both readings are the same point, as before.
+    for cursor in [(5452, 4961), (13711, 4788), (0, 0), (15359, 6479)]:
+        _pointer(monkeypatch, cursor, ISSUE224_SCREENS_UNSCALED, 1)
+        assert oc.get_cursor_position_for_move() == cursor
+
+
+def test_issue224_raw_pointer_stays_the_fallback(monkeypatch):
+    # Qt has no answer (0,0, or a point well outside every screen): the raw
+    # reading is used, as it always was.
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtGui import QCursor
+
+    _pointer(monkeypatch, (5452, 4961), ISSUE224_SCREENS, 2)
+    for qt_reading in [(0, 0), (6000, 4700), (-50, -50)]:
+        monkeypatch.setattr(QCursor, "pos", staticmethod(lambda p=qt_reading: QPoint(*p)))
+        assert oc.get_cursor_position_for_move() == (5452, 4961), qt_reading
+    monkeypatch.setattr(oc, "get_cursor_position_xwayland", lambda: None)
+    assert oc.get_cursor_position_for_move() is None
+
+
+def test_issue224_snap_only_reaches_one_pixel():
+    screen = [(3840, 4320, 1920, 1080)]
+    assert oc._snap_to_screen_edge(5760, 4700, screen) == (5759, 4700)   # one past the right edge
+    assert oc._snap_to_screen_edge(4000, 5400, screen) == (4000, 5399)   # one past the bottom edge
+    assert oc._snap_to_screen_edge(5760, 5400, screen) == (5759, 5399)   # the corner
+    assert oc._snap_to_screen_edge(4000, 4700, screen) == (4000, 4700)   # inside: untouched
+    assert oc._snap_to_screen_edge(5761, 4700, screen) is None           # two past: not a rounding artefact
+    assert oc._snap_to_screen_edge(3838, 4700, screen) is None
+
+
+def test_issue224_the_fallthrough_branch_uses_that_reading():
+    source = (Path(__file__).resolve().parents[1] / "overlay" / "juhradial-overlay.py").read_text(encoding="utf-8")
+    branch = source.split("elif not IS_HYPRLAND and not IS_GNOME and _HAS_XWAYLAND:")[1].split("# Detect which monitor")[0]
+    assert "get_cursor_position_for_move()" in branch
+    assert "get_cursor_position_xwayland()" not in branch

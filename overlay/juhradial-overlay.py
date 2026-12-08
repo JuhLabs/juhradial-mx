@@ -132,6 +132,7 @@ from overlay_cursor import (
     get_cursor_position_hyprland,
     get_cursor_position_gnome,
     get_cursor_position_qt,
+    get_cursor_position_for_move,
     get_cursor_position_live,
     get_cursor_position_xwayland,
     get_cursor_position_xwayland_synced,
@@ -404,6 +405,7 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
         overlay_actions.COLORS = overlay_actions.load_theme()
         overlay_actions.load_radial_image()
         overlay_actions.MINIMAL_MODE = overlay_actions.load_minimal_mode()
+        overlay_actions.RING_OPACITY = overlay_actions.load_ring_opacity()
         overlay_actions.ICON_STYLE = overlay_actions.load_icon_style()
 
         # If already in toggle mode and menu is visible, this is a second tap to close
@@ -488,14 +490,15 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
                 x, y = fresh_pos
                 _log(f"niri sync: using position ({x}, {y})")
 
-        # On other Wayland compositors with XWayland (non-Hyprland,
-        # non-GNOME, non-KDE, non-COSMIC): re-query cursor position via
-        # XWayland to ensure coordinates are in XWayland's pixel space.
+        # Everything else with an X display: other Wayland compositors with
+        # XWayland, and native X11 outside KDE and GNOME (Cinnamon, Xfce,
+        # i3: _HAS_XWAYLAND only says DISPLAY is set). Re-query the pointer
+        # in the space self.move() takes.
         elif not IS_HYPRLAND and not IS_GNOME and _HAS_XWAYLAND:
-            fresh_pos = get_cursor_position_xwayland()
+            fresh_pos = get_cursor_position_for_move()
             if fresh_pos:
                 x, y = fresh_pos
-                _log(f"XWayland cursor position: ({x}, {y})")
+                _log(f"X cursor position (Qt space): ({x}, {y})")
 
         # Detect which monitor the cursor is on and clamp menu to it.
         # Hyprland uses IPC monitor info (compositor-logical rect); KDE

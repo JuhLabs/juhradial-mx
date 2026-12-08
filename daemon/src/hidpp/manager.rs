@@ -278,6 +278,15 @@ impl HapticManager {
             }
             None => {
                 tracing::debug!("No MX Master 4 found, haptics disabled");
+                // A device whose hidraw node is gone (receiver unplugged) can
+                // never answer again: let go of it, so the link reads offline
+                // and nothing writes to the dead node (issue #225). A device
+                // that only timed out keeps its node and its handle, which a
+                // sleeping mouse wakes up on (issue #102).
+                if self.device.as_ref().is_some_and(|d| d.node_gone()) {
+                    tracing::info!("HID++ device node is gone, dropping its handle");
+                    self.device = None;
+                }
                 self.connection_state = ConnectionState::NotConnected;
                 Ok(false)
             }
@@ -1269,5 +1278,47 @@ mod tests {
         assert_eq!(manager.connection_generation(), 1);
         manager.bump_connection_generation();
         assert_eq!(manager.connection_generation(), 2);
+    }
+
+    #[test]
+    fn a_connect_that_finds_nothing_leaves_the_generation_alone() {
+        // run_hidraw_loop retries at once only when the generation moved
+        // during its cycle; a connect that found no device must never look
+        // like one, or the loop spins while the receiver is away (issue #225).
+        let mut manager = HapticManager::new(true);
+        assert!(matches!(manager.connect(), Ok(false)));
+        assert_eq!(manager.connection_generation(), 0);
+    }
+
+    /// A manager holding a device double, and the test's end of its socket
+    /// pair: the "hidraw node", gone once it is dropped.
+    fn manager_with_device() -> (HapticManager, std::os::unix::net::UnixStream) {
+        let (ours, node) = std::os::unix::net::UnixStream::pair().unwrap();
+        ours.set_nonblocking(true).unwrap();
+        let mut manager = HapticManager::new(true);
+        manager.device = Some(HidppDevice::for_test(std::fs::File::from(std::os::fd::OwnedFd::from(ours))));
+        (manager, node)
+    }
+
+    #[test]
+    fn a_reconnect_that_finds_nothing_drops_a_device_whose_node_is_gone() {
+        // Receiver unplugged: nothing can answer on the held fd again.
+        // Keeping it made the link read "asleep" and sent a write to the
+        // dead node on every reconnect pass (issue #225).
+        let (mut manager, node) = manager_with_device();
+        drop(node);
+        assert!(matches!(manager.connect(), Ok(false)));
+        assert_eq!(manager.device_path(), None);
+    }
+
+    #[test]
+    fn a_reconnect_that_finds_nothing_keeps_a_device_that_only_timed_out() {
+        // A mouse asleep behind its receiver, or away on another Easy-Switch
+        // host: the node is there and a request just gets no answer. The
+        // handle must be kept for the wake (issue #102).
+        let (mut manager, _node) = manager_with_device();
+        assert!(manager.set_thumbwheel_reporting(true, false).is_err());
+        assert!(matches!(manager.connect(), Ok(false)));
+        assert!(manager.device_path().is_some());
     }
 }

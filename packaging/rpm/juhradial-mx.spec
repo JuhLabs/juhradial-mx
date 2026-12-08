@@ -2,7 +2,7 @@
 # Build: rpmbuild -ba juhradial-mx.spec
 
 Name:           juhradial-mx
-Version:        0.4.5~beta.7
+Version:        0.4.5~beta.8
 Release:        1%{?dist}
 Summary:        Beautiful radial menu for Logitech MX Master mice on Linux
 
@@ -146,6 +146,17 @@ install -Dm644 packaging/udev/60-ydotool-uinput.rules %{buildroot}%{_udevrulesdi
 %{_udevrulesdir}/70-juhradialmx-uaccess.rules
 %{_udevrulesdir}/60-ydotool-uinput.rules
 %changelog
+* Sun Dec 06 2026 Julian Hermstad <dev@juhlabs.com> - 0.4.5~beta.8-1
+- The daemon stays idle while the Bolt receiver is away (a KVM switch,
+  an unplug) instead of using a full core and flooding the journal
+- No more pointer pauses once a minute: device scans read sysfs first
+  and run off the forwarding runtime
+- KDE: the ring follows the pointer when KWin starts after the daemon,
+  and the KWin scripts are installed again whenever KWin comes back
+- X11 at 200 % scaling: the ring opens under the pointer
+- A button held while the daemon grabs the mouse no longer sticks
+- New setting: ring opacity
+
 * Fri Nov 27 2026 Julian Hermstad <dev@juhlabs.com> - 0.4.5~beta.7-1
 - Thumb wheel "Travel per step": one volume or zoom step per set amount
   of rotation, so a light touch no longer changes the volume

@@ -32,7 +32,7 @@ GRAY='\033[0;90m'
 # ── Configuration ────────────────────────────────────────────────────
 REPO_URL="https://github.com/JuhLabs/juhradial-mx"
 # The release this installer ships (scripts/bump-version.sh keeps it in step).
-RELEASE_VERSION="0.4.5-beta.7"
+RELEASE_VERSION="0.4.5-beta.8"
 INSTALL_DIR="/opt/juhradial-mx"
 BIN_DIR="/usr/local/bin"
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
@@ -350,12 +350,7 @@ configure_hyprland() {
     RULES_CONTENT=""
     local docs="https://juhlabs.github.io/juhradial-mx/compositor-support/#hyprland"
     local ext target="" syntax="" version reason=""
-
-    # Hyprland 0.55+ loads hyprland.lua instead of hyprland.conf when it exists
-    if [ -f "$HYPR_CONFIG_DIR/hyprland.lua" ]; then
-        ext="lua"
-        target="$HYPR_CONFIG_DIR/hyprland.lua"
-        RULES_CONTENT='
+    local lua_rules='
 -- ######## JuhRadial MX - Radial Menu Overlay ########
 -- These rules ensure the radial menu appears correctly as an overlay
 hl.window_rule({
@@ -368,6 +363,20 @@ hl.window_rule({
     no_anim = true,
     border_size = 0,
 })'
+    version=$(hyprctl version -j 2>/dev/null | sed -n 's/.*"tag": *"v\([0-9][0-9.]*\).*/\1/p' | head -n 1)
+
+    # Hyprland 0.55+ loads hyprland.lua instead of hyprland.conf when it exists
+    if [ -f "$HYPR_CONFIG_DIR/hyprland.lua" ]; then
+        ext="lua"
+        target="$HYPR_CONFIG_DIR/hyprland.lua"
+        RULES_CONTENT="$lua_rules"
+    elif [ -n "$version" ] && [ "$(printf '%s\n' 0.57 "$version" | sort -V | head -n 1)" = "0.57" ]; then
+        # Hyprland 0.57 dropped hyprland.conf: rules written there, or already
+        # there, are never loaded. The user's config has to become
+        # hyprland.lua first; creating one here would replace their setup.
+        ext="lua"
+        RULES_CONTENT="$lua_rules"
+        reason="Hyprland $version no longer loads hyprland.conf; move your config to hyprland.lua first"
     else
         ext="conf"
         # Try dots-hyprland custom rules first (end-4/dots-hyprland structure)
@@ -378,7 +387,6 @@ hl.window_rule({
         fi
 
         # Hyprland 0.53 replaced windowrulev2 with rule blocks
-        version=$(hyprctl version -j 2>/dev/null | sed -n 's/.*"tag": *"v\([0-9][0-9.]*\).*/\1/p' | head -n 1)
         if [ -n "$version" ] && [ "$(printf '%s\n' 0.53 "$version" | sort -V | head -n 1)" = "0.53" ]; then
             syntax="block"
             RULES_CONTENT='
@@ -419,7 +427,9 @@ windowrulev2 = noanim, title:^(JuhRadial MX)$'
         return 0
     fi
 
-    if [ -z "$target" ]; then
+    if [ -n "$reason" ]; then
+        :
+    elif [ -z "$target" ]; then
         reason="no hyprland.lua or hyprland.conf in $HYPR_CONFIG_DIR"
     elif [ -z "$RULES_CONTENT" ]; then
         reason="hyprctl did not report the Hyprland version"
@@ -812,7 +822,10 @@ install_files() {
     $PRIV cp -r overlay/*.py $SHARE_DIR/
     log_success "Overlay scripts"
 
-    # Install flow module (subdirectory)
+    # Install flow module (subdirectory). Replaced, not copied over: onto an
+    # existing directory `cp -r` puts the new files in flow/flow and leaves the
+    # module of the first install in place.
+    $PRIV rm -rf "$SHARE_DIR/flow"
     $PRIV cp -r overlay/flow $SHARE_DIR/flow
     log_success "Flow module"
 
@@ -1033,6 +1046,60 @@ enable_service() {
         systemctl --user start juhradialmx-daemon || log_warning "Failed to start service"
         log_success "Service enabled and started"
     fi
+}
+
+# An upgrade replaces the files under a running overlay, and the overlay keeps
+# the code it loaded at login, next to a daemon that was just restarted. Where
+# the desktop started it through its systemd autostart unit (Plasma, GNOME),
+# restarting that unit loads the new code with the session's own environment,
+# whatever shell this installer runs in. Anywhere else the overlay is left
+# alone and the user is told: starting it from here could put it on another
+# display, or tie it to this terminal.
+restart_overlay() {
+    [ "$INSTALL_MODE" = "upgrade" ] || return 0
+    local unit='app-juhradial\x2dmx@autostart.service'
+    pgrep -u "$(id -u)" -f -- "$SHARE_DIR/juhradial-overlay.py" > /dev/null 2>&1 || return 0
+    if command -v systemctl > /dev/null 2>&1 \
+        && systemctl --user is-active --quiet "$unit" 2> /dev/null \
+        && overlay_unit_holds_only_the_menu "$unit" \
+        && systemctl --user restart "$unit" 2> /dev/null; then
+        log_success "Radial menu restarted"
+        return 0
+    fi
+    log_warning "The radial menu still runs the old version: log out and back in to load the new one"
+}
+
+# Whether the overlay's autostart unit holds nothing but the menu: its
+# launcher, the overlay and the menu's own Python helpers (the layer-shell
+# host, Settings). A program started from the radial menu runs inside the same
+# unit, and restarting the unit would close it along with the old overlay.
+# Anything that cannot be told for sure counts as "something else".
+overlay_unit_holds_only_the_menu() {
+    local group dir pid program argument overlay=0
+    group="$(systemctl --user show -p ControlGroup --value "$1" 2> /dev/null)"
+    dir="${JUHRADIAL_CGROUP_ROOT:-/sys/fs/cgroup}$group"
+    [ -n "$group" ] && [ -r "$dir/cgroup.procs" ] || return 1
+    # Processes in a child group are not in this list.
+    for pid in "$dir"/*/; do
+        [ ! -d "$pid" ] || return 1
+    done
+    while read -r pid; do
+        read -r program argument _ <<< "$(ps -o args= -p "$pid" 2> /dev/null)"
+        case "$program" in
+            "") [ ! -e "/proc/$pid" ] || return 1 ;;  # ended since the list was read
+            "$BIN_DIR/juhradial-mx") ;;
+            sh | bash | */sh | */bash) [ "$argument" = "$BIN_DIR/juhradial-mx" ] || return 1 ;;
+            python* | */python*)
+                case "$argument" in
+                    "$SHARE_DIR/juhradial-overlay.py") overlay=1 ;;
+                    "$SHARE_DIR"/*.py) ;;
+                    *) return 1 ;;
+                esac
+                ;;
+            *) return 1 ;;
+        esac
+    done < "$dir/cgroup.procs"
+    [ "$overlay" = 1 ]
 }
 
 # ── GNOME extension ──────────────────────────────────────────────────
@@ -1272,6 +1339,7 @@ main() {
     install_files
     configure_desktop
     enable_service
+    restart_overlay
     print_success
 }
 
