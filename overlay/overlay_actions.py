@@ -7,6 +7,7 @@ and settings launcher.
 SPDX-License-Identifier: GPL-3.0
 """
 
+import math
 import os
 from config_paths import CONFIG_FILE, PROFILES_FILE
 import subprocess
@@ -1111,6 +1112,32 @@ def load_minimal_mode():
     except (OSError, ValueError, KeyError):
         pass  # Config file missing or malformed
     return False
+
+
+# How much of the ring's background is drawn: 1.0 is solid (radial.opacity).
+RING_OPACITY = 1.0
+
+
+def ring_opacity_from(value):
+    """`radial.opacity` (percent) as a painter factor, 0.4 to 1.0.
+
+    Below 40 % the icons lose their backdrop on a busy wallpaper, so that is
+    the floor. Anything that is not a number means solid, today's look.
+    """
+    if isinstance(value, bool):
+        return 1.0
+    try:
+        percent = float(value)
+    except (TypeError, ValueError):
+        return 1.0
+    if math.isnan(percent):
+        return 1.0
+    return min(max(percent, 40.0), 100.0) / 100.0
+
+
+def load_ring_opacity():
+    """Read radial.opacity from config.json as a painter factor."""
+    return ring_opacity_from(_config_radial_section().get("opacity", 100))
 
 
 def load_icon_style():

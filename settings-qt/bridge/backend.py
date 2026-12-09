@@ -890,7 +890,7 @@ DEFAULT_CONFIG = {
             "check_updates": True},
     # wheel "" is the overlay no-op (falsy in _config_wheel_key), so a merged
     # default never overrides the theme-derived wheel for existing users.
-    "radial": {"minimal_mode": False, "wheel": "", "click_outside_closes": True},
+    "radial": {"minimal_mode": False, "wheel": "", "click_outside_closes": True, "opacity": 100},
     "gaming": {"enabled": False, "suppress_overlay": True, "active_dpi_profile": 1,
                "dpi_profiles": [{"name": "Precision", "dpi": 400, "color": "blue"},
                                 {"name": "Normal", "dpi": 1000, "color": "green"},

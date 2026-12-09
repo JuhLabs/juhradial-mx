@@ -51,6 +51,100 @@ pub const GENERIC_TRIGGER_BUTTON: u16 = 0x113;
 /// (BTN_LEFT, BTN_RIGHT, BTN_MIDDLE)
 const PRIMARY_BUTTONS: &[u16] = &[0x110, 0x111, 0x112];
 
+/// Where the kernel describes every input device without it being opened.
+#[cfg(target_os = "linux")]
+const SYSFS_INPUT: &str = "/sys/class/input";
+
+/// One sysfs attribute of an event node's device, e.g. `capabilities/rel`.
+/// `None` when it cannot be read (a sandbox that hides part of /sys).
+#[cfg(target_os = "linux")]
+fn input_attr(sysfs_input: &std::path::Path, event: &str, attr: &str) -> Option<String> {
+    std::fs::read_to_string(sysfs_input.join(event).join("device").join(attr))
+        .ok()
+        .map(|value| value.trim().to_string())
+}
+
+/// The device's USB or Bluetooth vendor id, from sysfs.
+#[cfg(target_os = "linux")]
+fn input_vendor(sysfs_input: &std::path::Path, event: &str) -> Option<u16> {
+    u16::from_str_radix(&input_attr(sysfs_input, event, "id/vendor")?, 16).ok()
+}
+
+/// Whether `event` (e.g. "event7") can be the mouse `scan_generic_mouse`
+/// looks for, going by sysfs alone. Opening a node only to rule it out is
+/// what made the scan slow: every close of an evdev node waits for an RCU
+/// grace period in the kernel, about 16 ms each (issue #210). Only a clear
+/// "no" from sysfs skips a node; one it cannot describe stays a candidate.
+#[cfg(target_os = "linux")]
+fn may_be_generic_mouse(sysfs_input: &std::path::Path, event: &str) -> bool {
+    // Virtual devices (ydotool, our own uinput mouse) have no physical path.
+    if input_attr(sysfs_input, event, "phys").is_some_and(|phys| phys.is_empty()) {
+        return false;
+    }
+    // REL_X and REL_Y are bits 0 and 1 of the lowest mask word, the last one.
+    let low_rel_word = input_attr(sysfs_input, event, "capabilities/rel")
+        .and_then(|rel| u64::from_str_radix(rel.split_whitespace().last()?, 16).ok());
+    if low_rel_word.is_some_and(|word| word & 0b11 != 0b11) {
+        return false;
+    }
+    // Logitech devices belong to find_device().
+    input_vendor(sysfs_input, event) != Some(LOGITECH_VENDOR_ID)
+}
+
+/// Whether `event` can be a Logitech device, going by sysfs alone. A node
+/// sysfs cannot describe stays a candidate.
+#[cfg(target_os = "linux")]
+fn may_be_logitech(sysfs_input: &std::path::Path, event: &str) -> bool {
+    input_vendor(sysfs_input, event).is_none_or(|vendor| vendor == LOGITECH_VENDOR_ID)
+}
+
+/// Run a device scan on the blocking pool and hand back its result. A scan
+/// opens and closes input nodes; on a runtime worker those waits hold up
+/// everything else that worker drives, the forwarding of the grabbed mouse
+/// included (issue #210).
+async fn scan_off_runtime<T, F>(scan: F) -> Result<T, EvdevError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, EvdevError> + Send + 'static,
+{
+    match tokio::task::spawn_blocking(scan).await {
+        Ok(found) => found,
+        Err(e) => {
+            tracing::error!(error = %e, "Input device scan task failed");
+            Err(EvdevError::DeviceNotFound)
+        }
+    }
+}
+
+/// The `/dev/input/eventN` nodes a scan has to open, lowest number first,
+/// without the ones `may_match` rules out from sysfs. Numeric order matters:
+/// physical mice sit below virtual devices, and with two Bolt receivers of
+/// the same vendor:product the mouse's (event4) comes before the keyboard's
+/// (event10).
+#[cfg(target_os = "linux")]
+fn scan_candidates(
+    dev_input: &std::path::Path,
+    sysfs_input: &std::path::Path,
+    may_match: fn(&std::path::Path, &str) -> bool,
+) -> std::io::Result<Vec<PathBuf>> {
+    let mut entries: Vec<_> = std::fs::read_dir(dev_input)?.flatten().collect();
+    entries.sort_by_key(|e| {
+        e.file_name()
+            .to_str()
+            .and_then(|n| n.strip_prefix("event").and_then(|num| num.parse::<u32>().ok()))
+            .unwrap_or(u32::MAX)
+    });
+    Ok(entries
+        .into_iter()
+        .filter(|e| {
+            e.file_name()
+                .to_str()
+                .is_some_and(|name| name.starts_with("event") && may_match(sysfs_input, name))
+        })
+        .map(|e| e.path())
+        .collect())
+}
+
 /// Event types for gesture button
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GestureEvent {
@@ -218,6 +312,119 @@ pub fn device_is_alive(device: &evdev::Device) -> bool {
             tracing::warn!("Liveness probe failed without ENODEV, keeping the device: {}", e);
             true
         }
+    }
+}
+
+/// How often a grab that waits for a held key re-reads the key state.
+#[cfg(target_os = "linux")]
+const GRAB_RELEASE_POLL: Duration = Duration::from_millis(20);
+
+/// Longest a grab waits for held keys. Past it the device is left ungrabbed
+/// and the caller goes on without the grab: grabbing a key that is still down
+/// would split its release from its press, the stuck key this wait prevents.
+#[cfg(target_os = "linux")]
+const GRAB_RELEASE_MAX_WAIT: Duration = Duration::from_secs(30);
+
+/// Open `path` again and grab it once no key or button on it is held.
+///
+/// A key held across the grab has its press and release split between two
+/// devices: the compositor reads the press from the real node, and the
+/// release reaches only the virtual device, where libinput drops it (that
+/// device never pressed the key). The key then stays down seat-wide, and
+/// mutter ignores every later press and release of it, so a left button held
+/// across the grab leaves every click dead until the real node delivers a
+/// release. Issue #150 stopped hotplugs from re-grabbing; a daemon start, a
+/// re-scan after the node went away and a keyboard remap change still grab a
+/// live device.
+///
+/// `probe`, an open and ungrabbed handle on the same node, is polled until
+/// nothing is held. A fresh handle is then opened and grabbed, so the events
+/// `probe` buffered while waiting are never forwarded a second time. A key
+/// that went down between the check and the grab drops that handle, and with
+/// it the grab, and the wait starts over. The fresh handle must be the same
+/// device as `probe`: a node number freed and reused in between is refused.
+///
+/// A key still held after [`GRAB_RELEASE_MAX_WAIT`] ends the wait with
+/// `ErrorKind::TimedOut` and no grab.
+#[cfg(target_os = "linux")]
+pub async fn grab_when_released(
+    path: &std::path::Path,
+    probe: &evdev::Device,
+) -> std::io::Result<evdev::Device> {
+    grab_when_released_with(
+        || any_key_held(probe),
+        || {
+            let mut device = evdev::Device::open(path)?;
+            if !same_device(probe, &device) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "the input node now belongs to another device",
+                ));
+            }
+            device.grab()?;
+            Ok(device)
+        },
+        any_key_held,
+        || tokio::time::sleep(GRAB_RELEASE_POLL),
+        (GRAB_RELEASE_MAX_WAIT.as_millis() / GRAB_RELEASE_POLL.as_millis()) as u32,
+    )
+    .await
+}
+
+#[cfg(target_os = "linux")]
+fn any_key_held(device: &evdev::Device) -> std::io::Result<bool> {
+    Ok(device.get_key_state()?.iter().next().is_some())
+}
+
+#[cfg(target_os = "linux")]
+fn same_device(a: &evdev::Device, b: &evdev::Device) -> bool {
+    a.input_id() == b.input_id()
+        && a.physical_path() == b.physical_path()
+        && a.unique_name() == b.unique_name()
+        && a.name() == b.name()
+}
+
+/// [`grab_when_released`] with the device access and the pause injected.
+async fn grab_when_released_with<H, P>(
+    probe_held: impl Fn() -> std::io::Result<bool>,
+    mut open_grabbed: impl FnMut() -> std::io::Result<H>,
+    held: impl Fn(&H) -> std::io::Result<bool>,
+    mut pause: impl FnMut() -> P,
+    max_pauses: u32,
+) -> std::io::Result<H>
+where
+    P: std::future::Future<Output = ()>,
+{
+    let mut pauses = 0u32;
+    loop {
+        if pauses >= max_pauses {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "a key or button stayed held, the device is not grabbed while it is down",
+            ));
+        }
+        if probe_held()? {
+            if pauses == 0 {
+                tracing::info!("A key is held: grabbing once it is released");
+            }
+            pauses += 1;
+            pause().await;
+            continue;
+        }
+        let handle = open_grabbed()?;
+        if !held(&handle)? {
+            if pauses > 0 {
+                tracing::info!("Keys released, device grabbed");
+            }
+            return Ok(handle);
+        }
+        // A key went down around the grab: dropping the handle ends the
+        // grab. If the compositor saw the press, it now gets the release from
+        // the node as well; if the press came after the grab, the compositor
+        // saw neither and ignores the release.
+        drop(handle);
+        pauses += 1;
+        pause().await;
     }
 }
 
@@ -392,6 +599,12 @@ impl EvdevHandler {
         }
     }
 
+    /// `find_any_mouse()` (generic) or `find_device()`, for async callers:
+    /// the scan runs on the blocking pool.
+    pub async fn find(generic: bool) -> Result<DeviceInfo, EvdevError> {
+        scan_off_runtime(move || if generic { Self::find_any_mouse() } else { Self::find_device() }).await
+    }
+
     /// Scan /dev/input/ for MX Master 4 device
     ///
     /// Returns the first matching device found.
@@ -412,7 +625,6 @@ impl EvdevHandler {
     /// Scan all input devices on Linux
     #[cfg(target_os = "linux")]
     fn scan_linux_devices() -> Result<DeviceInfo, EvdevError> {
-        use std::fs;
 
         let input_dir = PathBuf::from("/dev/input");
         if !input_dir.exists() {
@@ -420,32 +632,9 @@ impl EvdevHandler {
             return Err(EvdevError::DeviceNotFound);
         }
 
-        // Sort entries numerically so event4 is checked before event10.
-        // This matters when two Bolt receivers have identical vendor:product IDs
-        // (e.g. mouse on event4, keyboard on event10).
-        let mut sorted_entries: Vec<_> = fs::read_dir(&input_dir)
-            .map_err(EvdevError::IoError)?
-            .flatten()
-            .collect();
-        sorted_entries.sort_by_key(|e| {
-            e.file_name()
-                .to_str()
-                .and_then(|n| {
-                    n.strip_prefix("event")
-                        .and_then(|num| num.parse::<u32>().ok())
-                })
-                .unwrap_or(u32::MAX)
-        });
-
-        for entry in sorted_entries {
-            let path = entry.path();
-            let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-
-            // Only check event devices
-            if !filename.starts_with("event") {
-                continue;
-            }
-
+        let candidates = scan_candidates(&input_dir, std::path::Path::new(SYSFS_INPUT), may_be_logitech)
+            .map_err(EvdevError::IoError)?;
+        for path in candidates {
             match Self::check_device(&path) {
                 Ok(Some(info)) => {
                     tracing::info!(
@@ -495,7 +684,6 @@ impl EvdevHandler {
     #[cfg(target_os = "linux")]
     fn scan_generic_mouse() -> Result<DeviceInfo, EvdevError> {
         use evdev::{Device, EventType, RelativeAxisCode};
-        use std::fs;
 
         let input_dir = PathBuf::from("/dev/input");
         if !input_dir.exists() {
@@ -503,31 +691,9 @@ impl EvdevHandler {
             return Err(EvdevError::DeviceNotFound);
         }
 
-        // Sort entries numerically so event4 is checked before event25.
-        // Physical mice typically have lower event numbers than virtual devices.
-        let mut sorted_entries: Vec<_> = fs::read_dir(&input_dir)
-            .map_err(EvdevError::IoError)?
-            .flatten()
-            .collect();
-        sorted_entries.sort_by_key(|e| {
-            e.file_name()
-                .to_str()
-                .and_then(|n| {
-                    n.strip_prefix("event")
-                        .and_then(|num| num.parse::<u32>().ok())
-                })
-                .unwrap_or(u32::MAX)
-        });
-
-        for entry in sorted_entries {
-            let path = entry.path();
-            let filename = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-
-            // Only check event devices
-            if !filename.starts_with("event") {
-                continue;
-            }
-
+        let candidates = scan_candidates(&input_dir, std::path::Path::new(SYSFS_INPUT), may_be_generic_mouse)
+            .map_err(EvdevError::IoError)?;
+        for path in candidates {
             // Try to open the device
             let device = match Device::open(&path) {
                 Ok(d) => d,
@@ -718,11 +884,7 @@ impl EvdevHandler {
         let mut next_hotplug = std::pin::pin!(wait_for_hotplug(hotplug.as_deref()));
 
         // Find the device based on mode
-        let device_info = if self.generic_mode {
-            Self::find_any_mouse()?
-        } else {
-            Self::find_device()?
-        };
+        let device_info = Self::find(self.generic_mode).await?;
         self.device_path = Some(device_info.path.clone());
 
         // Open the device for reading
@@ -753,13 +915,15 @@ impl EvdevHandler {
         // Back button won't trigger browser-back when a macro is assigned).
         let mut virtual_device = None;
         if !self.grab_disabled && !self.suppressed_keys.is_empty() {
-            let vdev_result = (|| -> Result<_, std::io::Error> {
-                // Grab first: if another process already holds the grab
-                // (EBUSY), failing before the vdev exists avoids creating and
-                // immediately destroying a node whose Create/Remove churn the
-                // hotplug watcher would then race to classify by sysfs name
-                // (issues #121/#125).
-                device.grab()?;
+            // Grab first: if another process already holds the grab (EBUSY),
+            // failing before the vdev exists avoids creating and immediately
+            // destroying a node whose Create/Remove churn the hotplug watcher
+            // would then race to classify by sysfs name (issues #121/#125).
+            // The grab waits for held buttons to come up, see
+            // `grab_when_released`.
+            let grabbed = grab_when_released(&device_info.path, &device).await;
+            let vdev_result = grabbed.and_then(|grabbed| {
+                device = grabbed;
                 let built = (|| -> Result<_, std::io::Error> {
                     let mut builder = UinputDevice::builder()?.name(VIRTUAL_DEVICE_NAME);
                     if let Some(keys) = device.supported_keys() {
@@ -779,7 +943,7 @@ impl EvdevHandler {
                         Err(e)
                     }
                 }
-            })();
+            });
 
             match vdev_result {
                 Ok(vdev) => {
@@ -790,6 +954,19 @@ impl EvdevHandler {
                          the MX path, plus any macro-bound buttons)"
                     );
                     virtual_device = Some(vdev);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {
+                    tracing::warn!(
+                        "A button stayed held for {} s, so the mouse is not grabbed this time: \
+                         bound buttons also reach the OS until it reconnects.",
+                        GRAB_RELEASE_MAX_WAIT.as_secs()
+                    );
+                    // The handle that waited has queued up to half a minute of
+                    // input: read on from a fresh one, so none of it is acted
+                    // on late.
+                    if let Ok(fresh) = Device::open(&device_info.path) {
+                        device = fresh;
+                    }
                 }
                 Err(e) => {
                     tracing::warn!(
@@ -1245,6 +1422,130 @@ mod tests {
             }
         }
         events
+    }
+
+    /// Probe answers in order, then "nothing held" for good.
+    fn script(answers: &[bool]) -> impl Fn() -> std::io::Result<bool> + '_ {
+        let next = std::cell::Cell::new(0);
+        move || {
+            let i = next.get();
+            next.set(i + 1);
+            Ok(answers.get(i).copied().unwrap_or(false))
+        }
+    }
+
+    #[tokio::test]
+    async fn grab_when_released_grabs_at_once_when_nothing_is_held() {
+        let opened = std::cell::Cell::new(0);
+        let paused = std::cell::Cell::new(0);
+        let handle = grab_when_released_with(
+            script(&[]),
+            || {
+                opened.set(opened.get() + 1);
+                Ok(false)
+            },
+            |held: &bool| Ok(*held),
+            || {
+                paused.set(paused.get() + 1);
+                std::future::ready(())
+            },
+            100,
+        )
+        .await;
+        assert!(handle.is_ok());
+        assert_eq!((opened.get(), paused.get()), (1, 0));
+    }
+
+    #[tokio::test]
+    async fn grab_when_released_waits_for_a_held_button_before_grabbing() {
+        let opened = std::cell::Cell::new(0);
+        let paused = std::cell::Cell::new(0);
+        grab_when_released_with(
+            script(&[true, true, true]),
+            || {
+                opened.set(opened.get() + 1);
+                Ok(false)
+            },
+            |held: &bool| Ok(*held),
+            || {
+                paused.set(paused.get() + 1);
+                std::future::ready(())
+            },
+            100,
+        )
+        .await
+        .unwrap();
+        // No grab while the button is down: the compositor gets its release.
+        assert_eq!((opened.get(), paused.get()), (1, 3));
+    }
+
+    #[tokio::test]
+    async fn grab_when_released_lets_go_of_a_press_that_raced_the_grab() {
+        // The probe saw nothing, but the button went down before the grab:
+        // that grab is dropped and the wait starts over.
+        let grabbed_held = [true, false];
+        let opened = std::cell::Cell::new(0);
+        let dropped = std::rc::Rc::new(std::cell::Cell::new(0));
+        struct Handle(bool, std::rc::Rc<std::cell::Cell<u32>>);
+        impl Drop for Handle {
+            fn drop(&mut self) {
+                self.1.set(self.1.get() + 1);
+            }
+        }
+        let handle = grab_when_released_with(
+            script(&[false, true]),
+            || {
+                let i = opened.get();
+                opened.set(i + 1);
+                Ok(Handle(grabbed_held[i], dropped.clone()))
+            },
+            |h: &Handle| Ok(h.0),
+            || std::future::ready(()),
+            100,
+        )
+        .await
+        .unwrap();
+        assert!(!handle.0, "the kept grab has nothing held");
+        assert_eq!(opened.get(), 2);
+        assert_eq!(dropped.get(), 1, "the raced grab was released");
+    }
+
+    /// A key that is still down after the longest wait is never grabbed: a
+    /// grab would split its release from its press, which is the stuck key
+    /// this function exists to prevent. The caller goes on without the grab.
+    #[tokio::test]
+    async fn grab_when_released_does_not_grab_a_key_that_stays_held() {
+        let opened = std::cell::Cell::new(0);
+        let paused = std::cell::Cell::new(0);
+        let result = grab_when_released_with(
+            || Ok(true),
+            || {
+                opened.set(opened.get() + 1);
+                Ok(true)
+            },
+            |held: &bool| Ok(*held),
+            || {
+                paused.set(paused.get() + 1);
+                std::future::ready(())
+            },
+            3,
+        )
+        .await;
+        assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
+        assert_eq!((opened.get(), paused.get()), (0, 3), "never opened, never grabbed");
+    }
+
+    #[tokio::test]
+    async fn grab_when_released_passes_a_probe_error_on() {
+        let result = grab_when_released_with(
+            || Err::<bool, _>(std::io::Error::from_raw_os_error(libc::ENODEV)),
+            || Ok(()),
+            |_: &()| Ok(false),
+            || std::future::ready(()),
+            100,
+        )
+        .await;
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(libc::ENODEV));
     }
 
     /// The liveness probe behind hotplug handling (issue #150): a grabbed
@@ -1719,5 +2020,121 @@ mod tests {
 
         let err = EvdevError::PermissionDenied;
         assert!(format!("{}", err).contains("Permission denied"));
+    }
+
+    // --- issue #210: device scans must not open nodes that cannot match ---
+
+    /// An event node and its `capabilities/rel`, `phys` and `id/vendor`.
+    #[cfg(target_os = "linux")]
+    type SysfsNode<'a> = (&'a str, Option<&'a str>, Option<&'a str>, Option<&'a str>);
+
+    /// A sysfs input class tree: one `eventN/device` per entry, with the
+    /// attributes given (`None` leaves the file out).
+    #[cfg(target_os = "linux")]
+    fn sysfs_tree(nodes: &[SysfsNode]) -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        for (event, rel, phys, vendor) in nodes {
+            let device = root.path().join(event).join("device");
+            std::fs::create_dir_all(device.join("capabilities")).unwrap();
+            std::fs::create_dir_all(device.join("id")).unwrap();
+            for (file, value) in [("capabilities/rel", rel), ("phys", phys), ("id/vendor", vendor)] {
+                if let Some(value) = value {
+                    std::fs::write(device.join(file), format!("{value}\n")).unwrap();
+                }
+            }
+        }
+        root
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_generic_scan_only_opens_nodes_that_can_be_a_mouse() {
+        let tree = sysfs_tree(&[
+            // A wired mouse: REL_X and REL_Y, a physical path, not Logitech.
+            ("event3", Some("903"), Some("usb-0000:00:14.0-2/input0"), Some("1532")),
+            // A keyboard: no relative axes.
+            ("event4", Some("0"), Some("usb-0000:00:14.0-3/input0"), Some("04d9")),
+            // A scroll-only control: REL_WHEEL without X and Y.
+            ("event5", Some("100"), Some("usb-0000:00:14.0-4/input1"), Some("04d9")),
+            // ydotool's virtual pointer: axes, but no physical path.
+            ("event6", Some("3"), Some(""), Some("2333")),
+            // A Logitech receiver's mouse node: the MX scan's business.
+            ("event7", Some("1943"), Some("usb-0000:00:14.0-5/input1:1"), Some("046d")),
+            // More than one mask word: the lowest word is the last one.
+            ("event8", Some("1 0"), Some("usb-0000:00:14.0-6/input0"), Some("1532")),
+        ]);
+        let may = |event| may_be_generic_mouse(tree.path(), event);
+        assert!(may("event3"), "a mouse is a candidate");
+        assert!(!may("event4"), "a keyboard is not opened");
+        assert!(!may("event5"), "a wheel without X and Y is not opened");
+        assert!(!may("event6"), "a virtual device is not opened");
+        assert!(!may("event7"), "a Logitech node is not opened by the generic scan");
+        assert!(!may("event8"), "the low mask word is the last one");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_mx_scan_only_opens_logitech_nodes() {
+        let tree = sysfs_tree(&[
+            ("event3", Some("903"), Some("usb-0000:00:14.0-2/input0"), Some("1532")),
+            ("event7", Some("1943"), Some("usb-0000:00:14.0-5/input1:1"), Some("046d")),
+            ("event9", Some("1943"), Some("usb-0000:00:14.0-5/input1:1"), Some("046D")),
+        ]);
+        assert!(!may_be_logitech(tree.path(), "event3"), "another vendor is not opened");
+        assert!(may_be_logitech(tree.path(), "event7"));
+        assert!(may_be_logitech(tree.path(), "event9"), "hex case does not matter");
+    }
+
+    /// A sandbox or container can hide part of /sys. A node sysfs says
+    /// nothing readable about stays a candidate and is opened as before, so
+    /// a mouse can never become invisible because of the prefilter.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_node_sysfs_cannot_describe_is_still_opened() {
+        let tree = sysfs_tree(&[
+            ("event3", None, None, None),
+            ("event4", Some("not hex"), Some("usb-0000:00:14.0-2/input0"), Some("zz")),
+        ]);
+        for event in ["event3", "event4", "event99"] {
+            assert!(may_be_generic_mouse(tree.path(), event), "{event}");
+            assert!(may_be_logitech(tree.path(), event), "{event}");
+        }
+    }
+
+    /// What the scans iterate over: event nodes in numeric order, minus the
+    /// ones sysfs rules out. Without this the prefilter could be dropped
+    /// from a scan and every other test would still pass.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_scan_walks_event_nodes_in_order_and_skips_what_sysfs_rules_out() {
+        let dev = tempfile::tempdir().unwrap();
+        for node in ["event10", "event3", "event4", "mouse0", "mice", "js0"] {
+            std::fs::write(dev.path().join(node), "").unwrap();
+        }
+        std::fs::create_dir(dev.path().join("by-id")).unwrap();
+        let tree = sysfs_tree(&[
+            ("event3", Some("903"), Some("usb-0000:00:14.0-2/input0"), Some("1532")),
+            ("event4", Some("0"), Some("usb-0000:00:14.0-3/input0"), Some("04d9")),
+            // event10 is not described at all: it stays a candidate.
+        ]);
+        let nodes = |may_match| -> Vec<String> {
+            scan_candidates(dev.path(), tree.path(), may_match)
+                .unwrap()
+                .iter()
+                .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(nodes(may_be_generic_mouse), ["event3", "event10"]);
+        assert_eq!(nodes(may_be_logitech), ["event10"]);
+    }
+
+    /// A scan closes input nodes, and each close waits for the kernel: it
+    /// must not run on the thread that drives the runtime (and with it the
+    /// forwarding of the grabbed mouse).
+    #[tokio::test]
+    async fn a_scan_does_not_run_on_the_runtime() {
+        let runtime_thread = std::thread::current().id();
+        let scan_thread = scan_off_runtime(|| Ok(std::thread::current().id())).await.unwrap();
+        assert_ne!(scan_thread, runtime_thread);
     }
 }

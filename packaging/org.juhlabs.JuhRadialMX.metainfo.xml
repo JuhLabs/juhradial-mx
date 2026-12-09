@@ -89,6 +89,19 @@
   </keywords>
 
   <releases>
+    <release version="0.4.5~beta.8" date="2026-12-06" type="development">
+      <description>
+        <p>Eighth beta of 0.4.5: the daemon stays idle while the receiver is away, no more cursor pauses once a minute, and a ring opacity setting</p>
+        <ul>
+          <li>The daemon no longer uses a full CPU core and floods the journal while the Bolt receiver is away, for example behind a KVM switch</li>
+          <li>The pointer no longer pauses once a minute while the daemon looks for other mice</li>
+          <li>On KDE the ring follows the pointer when KWin starts after the daemon, and the monitor-switch haptic and per-app profiles survive a KWin restart</li>
+          <li>The ring opens under the pointer on X11 at 200 % scaling</li>
+          <li>A button held while the daemon starts no longer leaves every later click dead</li>
+          <li>Ring opacity: a new setting for how solid the ring's background is</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.5~beta.7" date="2026-11-27" type="development">
       <description>
         <p>Seventh beta of 0.4.5: a calmer thumb wheel, the application picker fix and cursor stutter diagnostics</p>
