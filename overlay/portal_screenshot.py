@@ -17,7 +17,9 @@ clipboard. SaveFile only chooses a destination; this process writes the PNG.
 
 Exit status: 0 when the requested output succeeded, including a clipboard copy
 whose save was cancelled; 2 when the user cancelled before any output
-succeeded; 3 when the portal interface is missing; 1 for other failures.
+succeeded; 3 when the portal interface is missing; 1 for other failures,
+including a missing PyGObject install. A missing PyGObject is not reported as
+a desktop that has no Screenshot portal, and it does not start another tool.
 
 Portal Request response 1 is the only user cancellation. Response 2 and any
 other D-Bus error are failures: they are diagnosed and notified, and they do
@@ -60,6 +62,13 @@ PORTAL_FAILED = 2
 # matches the process exit for a cancelled capture, and it must not be produced
 # from PORTAL_FAILED.
 SAVE_CANCELLED = 2
+# PyGObject could not be imported. This is not "the portal is missing" (3).
+MISSING_PYGOBJECT = 6
+PYGOBJECT_SUMMARY = "Screenshot support unavailable"
+PYGOBJECT_BODY = (
+    "Screenshot support requires PyGObject (Python GObject introspection). "
+    "Please install it using your distribution's package manager."
+)
 
 
 def valid_png(data):
@@ -135,14 +144,24 @@ def write_png(uri, data):
         try:
             gfile.delete(None)
         except GLib.Error:
+            # Deletion is best-effort. The mismatch is still reported below.
             pass
         raise OSError("saved file did not match the captured image")
 
 
-def notify(summary, body):
-    print(f"portal_screenshot: {summary}: {body}", file=sys.stderr)
-    if Gio is None or GLib is None:
-        return
+def _tr(text):
+    """Translate with the overlay catalogs. English remains the fallback.
+
+    gettext does not need PyGObject, so this still works when gi is missing.
+    """
+    try:
+        from i18n import _ as translate
+    except Exception:
+        return text
+    return translate(text)
+
+
+def _notify_with_gio(summary, body):
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         bus.call_sync(
@@ -161,16 +180,38 @@ def notify(summary, body):
         print(f"portal_screenshot: notification failed: {exc}", file=sys.stderr)
 
 
+def _notify_without_pygobject(summary, body):
+    """Hand the text to notify-send. This does not import Gio or GLib."""
+    try:
+        subprocess.run(
+            ["notify-send", "-a", "JuhRadial MX", "-i", "camera-photo", summary, body],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError as exc:
+        print(f"portal_screenshot: notification failed: {exc}", file=sys.stderr)
+
+
+def notify(summary, body):
+    print(f"portal_screenshot: {summary}: {body}", file=sys.stderr)
+    if Gio is not None and GLib is not None:
+        _notify_with_gio(summary, body)
+        return
+    _notify_without_pygobject(summary, body)
+
+
 def call_request(interface, method, build_variant, timeout=TIMEOUT_SECONDS):
     """Invoke a portal method and wait for Request::Response.
 
     build_variant(token) returns the method argument. The screenshot URI, when
     present, is read before this function returns and stored as results['_png'].
     Codes: 0 success, 1 user cancellation, 2 portal or D-Bus failure,
-    3 interface unavailable, 4 permission denied, 5 timeout or unreadable image.
+    3 interface unavailable, 4 permission denied, 5 timeout or unreadable image,
+    6 PyGObject is not installed. Code 6 is not an unavailable portal.
     """
     if Gio is None or GLib is None:
-        return 3, {}
+        return MISSING_PYGOBJECT, {}
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     except GLib.Error as exc:
@@ -249,8 +290,8 @@ def capture_png():
     code 1 is user cancellation. code 2 is a portal or D-Bus failure, not a
     cancellation, and this function does not try another capture tool.
     """
-    if GLib is None:
-        return 3, None
+    if GLib is None or Gio is None:
+        return MISSING_PYGOBJECT, None
 
     def build(token):
         options = {
@@ -288,8 +329,8 @@ def save_png(png, moment=None):
     as SAVE_CANCELLED. A missing destination after success is a dismissal, not
     a completed write.
     """
-    if GLib is None:
-        return 3
+    if GLib is None or Gio is None:
+        return MISSING_PYGOBJECT
     name = suggested_name(moment)
 
     def build(token):
@@ -477,6 +518,9 @@ def run(argv=None):
     code, png = capture_png()
     if code == PORTAL_CANCELLED:
         return 2
+    if code == MISSING_PYGOBJECT:
+        notify(_tr(PYGOBJECT_SUMMARY), _tr(PYGOBJECT_BODY))
+        return 1
     if code in (PORTAL_FAILED, 5):
         notify("Screenshot failed", "The screenshot portal did not return an image.")
         return 1

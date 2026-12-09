@@ -33,23 +33,29 @@ remain isolated. Keep the GUI, overlay and daemon in the same environment.
 ## Screenshots
 
 The original Screenshot action (`screenshot`) launches its configured command
-unchanged, including when that program is not on `PATH`. On KDE the default
-command is `spectacle`. GNOME, COSMIC and generic defaults remain
-`gnome-screenshot --interactive`, `cosmic-screenshot` and `flameshot gui`.
-Those defaults are only the text stored when a desktop preset is chosen. At
-execution, a missing program is not replaced by another installed screenshot
-tool, a different preset, or a portal action. Arguments and absolute paths
-stay as saved, and the configuration file is not rewritten. If the command
-cannot start, or the operating system denies it, the normal command-launch
-error is reported and no other action runs.
+when that program is installed. Arguments, quoted paths and custom commands
+stay exactly as saved, including Spectacle on a non-KDE Wayland session. The
+configuration file and per-app profiles are not rewritten. Choosing Screenshot
+does not turn the action into one of the portal actions below.
 
-A sandbox `PATH` that does not contain a host-installed tool does not change
-the command. It still reaches the process launcher. This branch adds no host
-permission. A packaging dispatcher, when the package has one, has to receive
-that same command.
+On a native install, a command whose executable is missing is substituted when
+the menu is loaded. The Screenshot portal helper is preferred when PyGObject
+is available (`portal_screenshot.py --output clipboard`, one interactive
+capture copied to the clipboard). Flameshot (`flameshot gui`) is the last
+resort. If neither is available, the saved command is left in place. Starting
+it fails, a notification names the missing program and what can be installed,
+and no other capture tool is started.
 
-Choosing Screenshot does not open the Screenshot portal. Existing button
-assignments, radial slices and application profiles do not need a migration.
+Flatpak and Snap never substitute. A sandbox `PATH` that does not contain a
+host-installed tool does not change the command. It still reaches the process
+launcher. This branch adds no host permission. A packaging dispatcher, when
+the package has one, has to receive that same command.
+
+Built-in defaults remain `spectacle`, `gnome-screenshot --interactive`,
+`cosmic-screenshot` and `flameshot gui`. Those strings are what a desktop
+preset stores. The same runtime routing applies to saved slices, application
+profiles and the default menu used before a configuration file exists.
+Existing button assignments do not need a migration.
 
 Three separate actions use
 [org.freedesktop.portal.Screenshot](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html).
@@ -88,7 +94,15 @@ exits immediately is not used.
 
 Success and failure send a desktop notification. Cancelling the capture itself
 is silent. A cancelled save after a successful copy reports that the clipboard
-image was kept.
+image was kept. A missing PyGObject install is not described as a desktop
+without the Screenshot portal. The helper shows one notification through
+`notify-send`, which does not itself need PyGObject:
+
+> Screenshot support requires PyGObject (Python GObject introspection). Please install it using your distribution's package manager.
+
+The same text is written to stderr for a terminal run. Cancellation, a denied
+permission, a timeout and a failed read never start Spectacle, Flameshot or a
+second portal capture.
 
 The Qt settings file picker already uses `QtQuick.Dialogs.FileDialog`; keep that
 native/platform integration so supported desktop themes can supply portal-backed

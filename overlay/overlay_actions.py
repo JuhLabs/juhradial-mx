@@ -516,31 +516,130 @@ ICON_NAME_MAP = {
 # CONFIG LOADING
 # =============================================================================
 
-# The original Screenshot action keeps the configured command, including its
-# arguments, even when that program is missing. It is never replaced by
-# another tool, another preset, or a portal action. The three portal actions
-# below are separate ids and are the only path to portal_screenshot.py.
+# The original Screenshot action keeps an installed command exactly, including
+# its arguments and quoted paths. A missing executable is substituted only on a
+# native install: the Screenshot portal helper when PyGObject is available,
+# otherwise Flameshot. Flatpak and Snap keep the saved command so a sandbox
+# dispatcher still receives it. An installed program is not replaced because
+# the session is non-KDE Wayland, and nothing is written back to settings.
+# The three portal actions below stay separate ids.
 PORTAL_SCREENSHOT_MODES = {
     "screenshot_portal_clipboard": "clipboard",
     "screenshot_portal_save": "save",
     "screenshot_portal_both": "both",
 }
 
+# Runtime note for a screenshot command that was left unchanged because no
+# fallback exists. Never written to the configuration or a profile.
+_SCREENSHOT_WITHOUT_FALLBACK = {}
+
+
+def _sandbox_blocks_screenshot_substitution() -> bool:
+    """Flatpak and Snap must launch the saved command, not a substitute."""
+    return bool(
+        os.environ.get("FLATPAK_ID")
+        or os.environ.get("SNAP")
+        or os.path.isfile("/.flatpak-info")
+    )
+
+
+def _screenshot_program(configured_cmd: str):
+    """Return the executable token, or None when quotes cannot be parsed."""
+    import shlex
+
+    try:
+        argv = shlex.split(configured_cmd)
+    except ValueError:
+        return None
+    if not argv:
+        return ""
+    return argv[0]
+
+
+def _program_installed(executable: str) -> bool:
+    import shutil
+
+    if not executable or executable.startswith("-"):
+        return False
+    # which() accepts a bare name or a path. It does not invoke a shell.
+    return shutil.which(executable) is not None
+
+
+def _gi_available() -> bool:
+    import importlib.util
+
+    return importlib.util.find_spec("gi") is not None
+
+
+def _missing_screenshot_detail(program: str) -> str:
+    message = _(
+        "'{program}' is not installed, and no alternative screenshot tool is available. "
+        "Install that program, PyGObject (Python GObject introspection) for the "
+        "Screenshot portal, or Flameshot."
+    )
+    return message.replace("{program}", program)
+
+
+def _desktop_notify(summary: str, body: str) -> None:
+    """Show a notification without PyGObject. A missing notify-send is not fatal."""
+    try:
+        subprocess.Popen(
+            ["notify-send", "-a", "JuhRadial MX", "-i", "camera-photo", summary, body],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError:
+        # notify-send is optional. The same text is printed for the overlay log.
+        pass
+
 
 def resolve_screenshot_command(configured_cmd: str) -> str:
-    """Return the saved Screenshot command without choosing a substitute."""
+    """Keep an installed screenshot command. Substitute only a missing program.
+
+    The saved text is returned unchanged when its executable exists, inside
+    Flatpak or Snap, or when the command cannot be parsed. On a native install
+    a missing executable is replaced by the clipboard portal helper when
+    PyGObject can be imported, and by ``flameshot gui`` otherwise. The helper
+    is not asked to try another capture tool if that attempt is cancelled or
+    fails. Nothing is written back to settings or profiles.
+    """
+    _SCREENSHOT_WITHOUT_FALLBACK.pop(configured_cmd, None)
+    if _sandbox_blocks_screenshot_substitution():
+        return configured_cmd
+    program = _screenshot_program(configured_cmd)
+    if program is None or program == "":
+        return configured_cmd
+    if _program_installed(program):
+        return configured_cmd
+    if _gi_available():
+        return portal_screenshot_invocation("clipboard")
+    if os.path.basename(program) != "flameshot" and _program_installed("flameshot"):
+        return "flameshot gui"
+    _SCREENSHOT_WITHOUT_FALLBACK[configured_cmd] = _missing_screenshot_detail(program)
     return configured_cmd
 
 
 def launch_configured_command(command: str) -> bool:
-    """Start the saved command exactly. A failure does not select another action."""
+    """Start one command. A failure does not select another action."""
     import shlex
 
     try:
         argv = shlex.split(command)
-        subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except ValueError as exc:
         print(f"Invalid command syntax: {command} - {exc}")
+        return False
+    if not argv:
+        print("Error executing action: empty command")
+        return False
+    try:
+        subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except FileNotFoundError as exc:
+        detail = _SCREENSHOT_WITHOUT_FALLBACK.get(command)
+        if detail:
+            print(detail)
+            _desktop_notify(_("Screenshot unavailable"), detail)
+        else:
+            print(f"Error executing action: {exc}")
         return False
     except OSError as exc:
         print(f"Error executing action: {exc}")

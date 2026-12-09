@@ -72,6 +72,7 @@ def open_folder(folder, fallback=()):
             if subprocess.run(command, check=False).returncode == 0:
                 return 0
         except OSError:
+            # This program is missing or could not be started. Try the next opener.
             pass
     print("file manager: no supported folder opener is available", file=sys.stderr)
     return 1

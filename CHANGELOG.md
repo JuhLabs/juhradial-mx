@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Screenshot portal actions, and a note for anyone who downgrades** - `screenshot_portal_clipboard`, `screenshot_portal_save` and `screenshot_portal_both` copy and/or save one desktop capture. A daemon from before this change does not know those names. If one of them is saved, that older daemon cannot read the configuration and starts from its built-in defaults until the action is changed back or the daemon is updated. The file itself is left as it is.
+
 ### Fixed
+
+- **The Screenshot action works when its program is not installed** - On a native install, a missing screenshot program uses the Screenshot portal when PyGObject is available, and Flameshot otherwise. An installed program stays as configured, including Spectacle on a non-KDE Wayland session, and the saved settings are not rewritten. Flatpak and Snap do not substitute. When no program and no fallback are available, a notification says what is missing instead of the action appearing to succeed.
+- **A missing PyGObject is reported as a missing package** - The portal screenshot helper used to blame a desktop with no Screenshot portal, on a stderr stream the menu discards. It now shows one notification asking for PyGObject (Python GObject introspection), including when the helper is started in the background. Cancelling a capture stays quiet.
 
 - **The daemon's unit tests no longer talk to a real mouse** - Tests that build a device manager connected to whatever Logitech device was plugged in and sent it a few hundred HID++ requests. hidraw hands every reply to every program that has the node open, so a daemon running on the same machine, if it was reading the mouse's feature table at that moment (after an Easy-Switch return or a wake), took the tests' replies for its own and ended up with the wrong feature indexes: no diverted buttons until it was restarted. Only people running `cargo test` next to a live daemon were affected. Every device scan now goes through one function, which points unit tests at a directory that does not exist.
 - **A per-app thumb wheel mode is no longer applied stale when a Settings save and a window switch coincide** - The focus change took the app's profile first and wrote the thumb wheel to the mouse later. A Settings save in between could change that profile, and the older mode was then written over it, leaving the wheel in the wrong mode in that app until the next window switch, wake or save. Every thumb wheel write now reads the current mode while it holds the device lock.

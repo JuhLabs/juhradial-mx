@@ -42,9 +42,11 @@ class DesktopBackendTest(unittest.TestCase):
                 if value:
                     env['XDG_CONFIG_HOME'] = value
                     env['XDG_CACHE_HOME'] = value
-                out = subprocess.check_output([sys.executable, '-c',
+                script = (
                     'import json; from bridge.theme import _XDG_CONFIG, _XDG_CACHE; '
-                    'print(json.dumps([str(_XDG_CONFIG), str(_XDG_CACHE)]))'],
+                    + 'print(json.dumps([str(_XDG_CONFIG), str(_XDG_CACHE)]))'
+                )
+                out = subprocess.check_output([sys.executable, '-c', script],
                     env=env, text=True)
                 config, cache = json.loads(out)
                 base_config = value if value and Path(value).is_absolute() else home + '/.config'

@@ -1194,3 +1194,24 @@ msgstr ""
 #: overlay/settings_widgets.py:231
 msgid "MX Master 4"
 msgstr ""
+
+#: overlay/overlay_actions.py
+msgid "Screenshot unavailable"
+msgstr ""
+
+#: overlay/overlay_actions.py
+msgid ""
+"'{program}' is not installed, and no alternative screenshot tool is "
+"available. Install that program, PyGObject (Python GObject introspection) "
+"for the Screenshot portal, or Flameshot."
+msgstr ""
+
+#: overlay/portal_screenshot.py
+msgid "Screenshot support unavailable"
+msgstr ""
+
+#: overlay/portal_screenshot.py
+msgid ""
+"Screenshot support requires PyGObject (Python GObject introspection). Please "
+"install it using your distribution's package manager."
+msgstr ""

@@ -45,9 +45,11 @@ class FileManagerBusTest(unittest.TestCase):
                             ('org.freedesktop.DBus.Error.AccessDenied', 1)):
             type(self).error = error
             env = dict(os.environ, DESKTOP_STARTUP_ID='test-startup')
-            proc = subprocess.Popen([sys.executable, '-c',
+            script = (
                 'import sys; sys.path.insert(0, sys.argv[1]); import portal_open_folder as p; '
-                'sys.exit(p.show_folder("file:///not-mounted/a%20b%23%C3%A9"))', str(HELPER.parent)],
+                + 'sys.exit(p.show_folder("file:///not-mounted/a%20b%23%C3%A9"))'
+            )
+            proc = subprocess.Popen([sys.executable, '-c', script, str(HELPER.parent)],
                 env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             deadline = time.monotonic() + 8
             while proc.poll() is None and time.monotonic() < deadline:

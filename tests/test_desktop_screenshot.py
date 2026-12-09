@@ -1,4 +1,4 @@
-"""Native screenshot actions stay native. Portal actions are separate modes."""
+"""Native screenshot actions stay native when installed. Portal actions are separate."""
 import io
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import shlex
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "overlay"))
@@ -69,116 +69,259 @@ class NativeScreenshotTest(unittest.TestCase):
         self.assertNotIn("portal_screenshot.py", " ".join(argv))
         return argv
 
-    def test_missing_tool_is_launched_unchanged_when_another_tool_exists(self):
+    def _which(self, installed):
+        installed = set(installed)
+
+        def which(name):
+            if name in installed or os.path.basename(name) in installed:
+                return name if "/" in name else "/usr/bin/" + os.path.basename(name)
+            return None
+
+        return which
+
+    def _routing(self, installed=(), gi=False, sandbox=False, desktop="GNOME", session="wayland"):
+        """Pin executable, PyGObject and sandbox checks. The host install is ignored."""
         import shutil
+
+        actions._SCREENSHOT_WITHOUT_FALLBACK.clear()
+        stack = ExitStack()
+        stack.enter_context(patch.object(shutil, "which", side_effect=self._which(installed)))
+        stack.enter_context(patch(
+            "importlib.util.find_spec", return_value=object() if gi else None))
+        env = {
+            "XDG_CURRENT_DESKTOP": desktop,
+            "XDG_SESSION_TYPE": session,
+            "FLATPAK_ID": "",
+            "SNAP": "",
+        }
+        if sandbox == "flatpak":
+            env["FLATPAK_ID"] = "org.juhlabs.JuhRadialMX"
+        elif sandbox == "snap":
+            env["SNAP"] = "/snap/juhradial/x1"
+        stack.enter_context(patch.dict(os.environ, env, clear=False))
+        if sandbox is False:
+            # A developer machine with /.flatpak-info must not change this case.
+            stack.enter_context(patch.object(
+                actions, "_sandbox_blocks_screenshot_substitution", return_value=False))
+        return stack
+
+    def _assert_portal(self, command, mode):
+        argv = shlex.split(command)
+        self.assertEqual(argv[0], sys.executable)
+        self.assertTrue(argv[1].endswith("portal_screenshot.py"))
+        self.assertEqual(argv[2:], ["--output", mode])
+        joined = " ".join(argv)
+        self.assertNotIn("flameshot", joined)
+        self.assertNotIn("gnome-screenshot", joined)
+
+    def test_installed_command_arguments_and_quoted_paths_stay(self):
+        quoted = '"/opt/My Tools/capture" --region "file name.png"'
+        with self._routing(installed={"spectacle", "flameshot", "/opt/Capture", "/opt/My Tools/capture"}, gi=True):
+            for command in (
+                "spectacle",
+                "spectacle --region",
+                "spectacle --region --delay 1",
+                "/opt/Capture",
+                "flameshot gui --delay 2",
+                quoted,
+            ):
+                resolved = actions.resolve_screenshot_command(command)
+                self.assertEqual(resolved, command)
+                self.assertEqual(shlex.split(resolved), shlex.split(command))
+
+    def test_missing_native_tool_uses_the_portal_helper_when_pygobject_exists(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(actions, "CONFIG_FILE", Path(tmp) / "config.json"), \
-                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"), \
-                patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "GNOME"}, clear=False):
+                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"):
             entries = (
                 ("screenshot", "spectacle"),
                 ("screenshot", "spectacle --region"),
-                ("screenshot", "/opt/Capture"),
+                ("screenshot", "gnome-screenshot --interactive"),
                 ("screenshot", "flameshot gui --delay 2"),
             )
-
-            def installed(name):
-                return "/usr/bin/" + name
-
-            with patch.object(shutil, "which", side_effect=installed):
+            actions.CONFIG_FILE.write_text(json.dumps({
+                "radial_menu": {"slices": self._slices(entries)},
+            }))
+            profiles = {"hardware": {"org.gnome.TextEditor": {"slices": self._slices(entries[:1])}}}
+            actions.PROFILES_FILE.write_text(json.dumps(profiles))
+            saved_config = actions.CONFIG_FILE.read_bytes()
+            saved_profiles = actions.PROFILES_FILE.read_bytes()
+            with self._routing(installed={"flameshot"}, gi=True, desktop="GNOME", session="wayland"):
                 loaded = self._load(entries)
-            self.assertEqual(
-                [item[2] for item in loaded[:4]],
-                ["spectacle", "spectacle --region", "/opt/Capture", "flameshot gui --delay 2"],
-            )
-            self.assertEqual(self._started_argv(loaded[0][2]), ["spectacle"])
+            self.assertEqual(actions.CONFIG_FILE.read_bytes(), saved_config)
+            self.assertEqual(actions.PROFILES_FILE.read_bytes(), saved_profiles)
+            self._assert_portal(loaded[0][2], "clipboard")
+            self._assert_portal(loaded[1][2], "clipboard")
+            self._assert_portal(loaded[2][2], "clipboard")
+            self.assertEqual(loaded[3][2], "flameshot gui --delay 2")
+            with patch.object(actions.subprocess, "Popen") as popen:
+                self.assertTrue(actions.launch_configured_command(loaded[0][2]))
+            self.assertEqual(popen.call_count, 1)
+            argv = popen.call_args.args[0]
+            self.assertEqual(argv[0], sys.executable)
+            self.assertTrue(argv[1].endswith("portal_screenshot.py"))
+            self.assertEqual(argv[2:], ["--output", "clipboard"])
+            self.assertNotIn("shell", popen.call_args.kwargs)
 
-            def others_only(name):
-                return None if name == "spectacle" else "/usr/bin/" + name
-
-            with patch.object(shutil, "which", side_effect=others_only), \
-                    patch("importlib.util.find_spec", return_value=object()):
-                loaded = self._load(entries)
-            self.assertEqual(loaded[0][2], "spectacle")
-            self.assertEqual(self._started_argv(loaded[0][2]), ["spectacle"])
-            self.assertEqual(self._started_argv(loaded[1][2]), ["spectacle", "--region"])
-            self.assertEqual(self._started_argv(loaded[2][2]), ["/opt/Capture"])
-            self.assertEqual(
-                self._started_argv(loaded[3][2]),
-                ["flameshot", "gui", "--delay", "2"],
-            )
-
-    def test_no_native_tool_and_portal_dependency_still_keep_the_command(self):
-        import shutil
+    def test_missing_tool_uses_flameshot_when_the_portal_dependency_is_absent(self):
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(actions, "CONFIG_FILE", Path(tmp) / "config.json"), \
-                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"), \
-                patch.object(shutil, "which", return_value=None), \
-                patch("importlib.util.find_spec", return_value=object()), \
-                patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "GNOME"}, clear=False):
-            before_entries = (
-                ("screenshot", "gnome-screenshot --interactive"),
-                ("screenshot", "cosmic-screenshot"),
-                ("screenshot", "flameshot gui"),
+                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"):
+            entries = (
                 ("screenshot", "spectacle"),
+                ("screenshot", "gnome-screenshot --interactive"),
+                ("screenshot", "/opt/Capture --area"),
             )
+            with self._routing(installed={"flameshot"}, gi=False, desktop="GNOME"):
+                loaded = self._load(entries)
+            for item in loaded[:3]:
+                self.assertEqual(item[2], "flameshot gui")
+                self.assertEqual(self._started_argv(item[2]), ["flameshot", "gui"])
+
+    def test_no_available_tool_or_fallback_is_reported_and_not_retried(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(actions, "CONFIG_FILE", Path(tmp) / "config.json"), \
+                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"):
+            command = "gnome-screenshot --interactive"
             actions.CONFIG_FILE.write_text(json.dumps({
-                "radial_menu": {"slices": self._slices(before_entries)},
+                "radial_menu": {"slices": self._slices((("screenshot", command),))},
             }))
             saved = actions.CONFIG_FILE.read_bytes()
-            loaded = self._load(before_entries)
-            self.assertEqual(actions.CONFIG_FILE.read_bytes(), saved)
-            expected = [command for _, command in before_entries]
-            for item, command in zip(loaded[:4], expected):
-                self.assertEqual(item[2], command)
-                argv = self._started_argv(item[2])
-                self.assertEqual(argv, shlex.split(command))
-                self.assertNotIn("--output", argv)
+            with self._routing(installed=(), gi=False, desktop="GNOME"):
+                loaded = self._load((("screenshot", command),))
+                self.assertEqual(loaded[0][2], command)
+                self.assertEqual(actions.CONFIG_FILE.read_bytes(), saved)
+                started = []
 
-    def test_flatpak_sandbox_path_still_dispatches_the_configured_command(self):
-        import shutil
+                def popen(argv, **_kwargs):
+                    started.append(list(argv))
+                    if argv[0] == "notify-send":
+                        return None
+                    raise FileNotFoundError(2, "No such file or directory", argv[0])
+
+                output = io.StringIO()
+                with patch.object(actions.subprocess, "Popen", side_effect=popen), \
+                        redirect_stdout(output):
+                    launched = actions.launch_configured_command(loaded[0][2])
+            self.assertFalse(launched)
+            self.assertEqual(started[0], ["gnome-screenshot", "--interactive"])
+            self.assertEqual(started[1][0], "notify-send")
+            self.assertEqual(len(started), 2)
+            notice = " ".join(started[1])
+            self.assertIn("gnome-screenshot", notice)
+            self.assertIn("PyGObject", notice)
+            self.assertIn("Flameshot", notice)
+            self.assertIn("gnome-screenshot", output.getvalue())
+            self.assertNotIn("portal_screenshot.py", output.getvalue())
+            for argv in started:
+                self.assertNotIn("flameshot", argv)
+                self.assertNotIn("spectacle", argv)
+
+    def test_unbalanced_quotes_are_not_substituted_or_shelled(self):
+        command = '"/opt/My Tools/capture'
+        injected = 'spectacle; touch pwned'
+        with self._routing(installed={"spectacle"}, gi=True):
+            self.assertEqual(actions.resolve_screenshot_command(command), command)
+            resolved = actions.resolve_screenshot_command(injected)
+        self._assert_portal(resolved, "clipboard")
+        output = io.StringIO()
+        with redirect_stdout(output), patch.object(actions.subprocess, "Popen") as popen:
+            self.assertFalse(actions.launch_configured_command(command))
+        popen.assert_not_called()
+        self.assertIn("Invalid command syntax", output.getvalue())
+        with patch.object(actions.subprocess, "Popen") as popen:
+            self.assertTrue(actions.launch_configured_command(resolved))
+        self.assertIsInstance(popen.call_args.args[0], list)
+        self.assertNotIn("touch", popen.call_args.args[0])
+        self.assertNotIn("shell", popen.call_args.kwargs)
+
+    def test_installed_spectacle_on_non_kde_wayland_is_not_replaced(self):
+        command = "spectacle --region"
+        with self._routing(
+                installed={"spectacle", "flameshot"}, gi=True,
+                desktop="GNOME", session="wayland"):
+            def refuse_portal(name):
+                raise AssertionError(name)
+
+            with patch("importlib.util.find_spec", side_effect=refuse_portal):
+                resolved = actions.resolve_screenshot_command(command)
+            self.assertEqual(resolved, command)
+            self.assertEqual(self._started_argv(resolved), ["spectacle", "--region"])
+
+    def test_flatpak_and_snap_do_not_substitute_a_missing_executable(self):
+        command = "spectacle"
+        explicit = "/usr/bin/spectacle -r"
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(actions, "CONFIG_FILE", Path(tmp) / "config.json"), \
-                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"), \
-                patch.object(shutil, "which", return_value=None), \
-                patch("importlib.util.find_spec", return_value=object()), \
-                patch.dict(os.environ, {
-                    "FLATPAK_ID": "org.juhlabs.JuhRadialMX",
-                    "XDG_CURRENT_DESKTOP": "KDE",
-                }, clear=False):
-            loaded = self._load((
-                ("screenshot", "spectacle"),
-                ("screenshot", "/usr/bin/spectacle -r"),
-            ))
-            self.assertEqual(self._started_argv(loaded[0][2]), ["spectacle"])
-            self.assertEqual(self._started_argv(loaded[1][2]), ["/usr/bin/spectacle", "-r"])
+                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"):
+            for sandbox in ("flatpak", "snap"):
+                with self._routing(installed=(), gi=True, sandbox=sandbox, desktop="GNOME"):
+                    self.assertTrue(actions._sandbox_blocks_screenshot_substitution())
+                    loaded = self._load((
+                        ("screenshot", command),
+                        ("screenshot", explicit),
+                    ))
+                self.assertEqual(loaded[0][2], command)
+                self.assertEqual(loaded[1][2], explicit)
+                self.assertEqual(self._started_argv(loaded[0][2]), ["spectacle"])
+                self.assertEqual(self._started_argv(loaded[1][2]), ["/usr/bin/spectacle", "-r"])
 
-    def test_default_and_profile_screenshot_commands_are_what_gets_launched(self):
-        import shutil
+    def test_sandbox_predicate_blocks_flatpak_snap_and_flatpak_info(self):
+        with patch.dict(os.environ, {"FLATPAK_ID": "org.example.App", "SNAP": ""}, clear=False), \
+                patch("os.path.isfile", return_value=False):
+            self.assertTrue(actions._sandbox_blocks_screenshot_substitution())
+        with patch.dict(os.environ, {"FLATPAK_ID": "", "SNAP": "/snap/app/1"}, clear=False), \
+                patch("os.path.isfile", return_value=False):
+            self.assertTrue(actions._sandbox_blocks_screenshot_substitution())
+        with patch.dict(os.environ, {"FLATPAK_ID": "", "SNAP": ""}, clear=False), \
+                patch("os.path.isfile", side_effect=lambda path: path == "/.flatpak-info"):
+            self.assertTrue(actions._sandbox_blocks_screenshot_substitution())
+        with patch.dict(os.environ, {"FLATPAK_ID": "", "SNAP": ""}, clear=False), \
+                patch("os.path.isfile", return_value=False):
+            self.assertFalse(actions._sandbox_blocks_screenshot_substitution())
+
+    def test_default_and_profile_screenshot_commands_follow_runtime_routing(self):
         with tempfile.TemporaryDirectory() as tmp, \
-                patch.object(actions, "CONFIG_FILE", Path(tmp) / "config.json"), \
-                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"), \
-                patch.object(shutil, "which", return_value=None), \
-                patch("importlib.util.find_spec", return_value=object()):
-            actions.CONFIG_FILE.write_text("")
-            with patch.object(actions, "ACTIVE_APP", ""):
+                patch.object(actions, "CONFIG_FILE", Path(tmp) / "missing-config.json"), \
+                patch.object(actions, "PROFILES_FILE", Path(tmp) / "profiles.json"):
+            self.assertFalse(actions.CONFIG_FILE.exists())
+            with self._routing(installed={"spectacle"}, gi=True, desktop="GNOME", session="wayland"):
                 defaults = actions.resolved_default_actions()
             self.assertEqual(defaults[4][2], "spectacle")
             self.assertEqual(self._started_argv(defaults[4][2]), ["spectacle"])
+            self.assertFalse(actions.CONFIG_FILE.exists())
 
-            global_entries = (("screenshot", "flameshot gui"),) 
+            with self._routing(installed=(), gi=True):
+                unsaved = actions.resolved_default_actions()
+            self._assert_portal(unsaved[4][2], "clipboard")
+            self.assertFalse(actions.CONFIG_FILE.exists())
+
+            with self._routing(installed={"flameshot"}, gi=False):
+                flameshot_default = actions.resolved_default_actions()
+            self.assertEqual(flameshot_default[4][2], "flameshot gui")
+
             profile = self._slices((("screenshot", "spectacle --region"),))
-            loaded = self._load(
-                global_entries,
-                active_app="org.kde.kwrite",
-                profiles={"hardware": {"org.kde.kwrite": {"slices": profile}}},
-            )
-            self.assertEqual(loaded[0][2], "spectacle --region")
-            self.assertEqual(self._started_argv(loaded[0][2]), ["spectacle", "--region"])
-            with patch.object(actions, "ACTIVE_APP", ""):
-                global_loaded = actions.load_actions_from_config()
+            profiles = {"hardware": {"org.kde.kwrite": {"slices": profile}}}
+            actions.PROFILES_FILE.write_text(json.dumps(profiles))
+            saved_profiles = actions.PROFILES_FILE.read_bytes()
+            global_entries = (("screenshot", "flameshot gui"),)
+            actions.CONFIG_FILE.write_text(json.dumps({
+                "radial_menu": {"slices": self._slices(global_entries)},
+            }))
+            saved_config = actions.CONFIG_FILE.read_bytes()
+            with self._routing(installed={"spectacle", "flameshot"}, gi=True, desktop="GNOME", session="wayland"):
+                loaded = self._load(
+                    global_entries,
+                    active_app="org.kde.kwrite",
+                    profiles=profiles,
+                )
+                self.assertEqual(loaded[0][2], "spectacle --region")
+                self.assertEqual(self._started_argv(loaded[0][2]), ["spectacle", "--region"])
+                with patch.object(actions, "ACTIVE_APP", ""):
+                    global_loaded = actions.load_actions_from_config()
             self.assertEqual(global_loaded[0][2], "flameshot gui")
-            self.assertEqual(self._started_argv(global_loaded[0][2]), ["flameshot", "gui"])
+            self.assertEqual(actions.CONFIG_FILE.read_bytes(), saved_config)
+            self.assertEqual(actions.PROFILES_FILE.read_bytes(), saved_profiles)
 
     def test_portal_actions_dispatch_their_own_helper(self):
         with tempfile.TemporaryDirectory() as tmp, \
@@ -189,15 +332,18 @@ class NativeScreenshotTest(unittest.TestCase):
                 (action_id, f"juhradial-portal-screenshot --output {mode}")
                 for action_id, mode in actions.PORTAL_SCREENSHOT_MODES.items()
             )
-            loaded = self._load(entries)
-            self.assertEqual(self._started_argv(loaded[0][2]), ["spectacle"])
+            with self._routing(installed=(), gi=True, desktop="GNOME"):
+                loaded = self._load(entries)
+            self._assert_portal(loaded[0][2], "clipboard")
             for action, mode in zip(loaded[1:4], actions.PORTAL_SCREENSHOT_MODES.values()):
+                self._assert_portal(action[2], mode)
                 with patch.object(actions.subprocess, "Popen") as popen:
                     self.assertTrue(actions.launch_configured_command(action[2]))
                 argv = popen.call_args.args[0]
                 self.assertEqual(argv[0], sys.executable)
                 self.assertTrue(argv[1].endswith("portal_screenshot.py"))
                 self.assertEqual(argv[2:], ["--output", mode])
+                self.assertEqual(popen.call_count, 1)
 
     def test_missing_and_denied_commands_are_reported_without_a_substitute(self):
         with patch.object(
@@ -309,10 +455,57 @@ class ScreenshotOutputTest(unittest.TestCase):
                 patch.object(portal, "deliver") as deliver:
             self.assertEqual(portal.run(["--output", "clipboard"]), 1)
             deliver.assert_not_called()
+        notes = []
         with patch.object(portal, "capture_png", return_value=(3, None)), \
-                patch.object(portal, "deliver") as deliver:
+                patch.object(portal, "deliver") as deliver, \
+                patch.object(portal, "notify", side_effect=lambda summary, body: notes.append((summary, body))), \
+                patch.object(portal.subprocess, "Popen") as popen:
             self.assertEqual(portal.run(["--output", "save"]), 3)
             deliver.assert_not_called()
+        popen.assert_not_called()
+        self.assertEqual(notes, [(
+            "Screenshot portal unavailable",
+            "This desktop does not offer the Screenshot portal.",
+        )])
+
+    def test_missing_pygobject_is_not_an_unavailable_portal(self):
+        names = portal._notify_without_pygobject.__code__.co_names
+        self.assertNotIn("Gio", names)
+        self.assertNotIn("GLib", names)
+        self.assertIn("run", names)
+        stderr = io.StringIO()
+        with patch.object(portal, "Gio", None), patch.object(portal, "GLib", None), \
+                patch.object(portal.subprocess, "run") as run, \
+                patch.object(portal.subprocess, "Popen") as popen, \
+                redirect_stderr(stderr):
+            results = [
+                portal.run(["--output", mode]) for mode in ("clipboard", "save", "both")
+            ]
+        self.assertEqual(results, [1, 1, 1])
+        self.assertEqual(run.call_count, 3)
+        popen.assert_not_called()
+        for call in run.call_args_list:
+            argv = call.args[0]
+            self.assertEqual(argv[0], "notify-send")
+            self.assertIn(portal.PYGOBJECT_BODY, argv)
+            self.assertNotIn("does not offer the Screenshot portal", " ".join(argv))
+            self.assertFalse(any(part in argv for part in ("flameshot", "spectacle", "gnome-screenshot")))
+        self.assertEqual(stderr.getvalue().count(portal.PYGOBJECT_BODY), 3)
+        self.assertNotIn("does not offer the Screenshot portal", stderr.getvalue())
+
+    def test_cancel_denial_timeout_and_failure_do_not_start_another_tool(self):
+        for code, expect, quiet in ((1, 2, True), (2, 1, False), (4, 1, False), (5, 1, False)):
+            notes = []
+            with patch.object(portal, "capture_png", return_value=(code, None)), \
+                    patch.object(portal, "notify", side_effect=lambda summary, body: notes.append((summary, body))), \
+                    patch.object(portal, "deliver") as deliver, \
+                    patch.object(portal.subprocess, "Popen") as popen, \
+                    patch.object(portal.subprocess, "run") as run:
+                self.assertEqual(portal.run(["--output", "both"]), expect)
+            deliver.assert_not_called()
+            popen.assert_not_called()
+            run.assert_not_called()
+            self.assertEqual(len(notes), 0 if quiet else 1)
 
     def test_save_cancel_preserves_clipboard_and_writes_nothing(self):
         copied = []
