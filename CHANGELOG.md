@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.5-beta.9] - 2026-12-17
+
 ### Changed
 
 - **Thumb wheel "Travel per step" starts at 10** - The default goes from 4 to 10: on the MX Master 4 that is 12 Volume or Zoom steps per turn of the wheel where it was 30. Both people who reported their value in #204 ended up well above 4 (15, and 20 then 10). A value that is already in `config.json` stays as it is, and Settings stores every value when it saves, so an install that saved anything on beta.7 or beta.8 holds a 4: set it on the Scroll page to get the new behaviour. New installs, and configs that never had the key, start at 10 (#204).
@@ -21,11 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An input hotplug no longer drops clicks and key presses that were waiting to be read** - On every input hotplug the daemon checks whether the mouse it holds, and the keyboard it remaps, are still there. It did that by asking the kernel for the device's key state, and that question also removes the key events the daemon has not read yet from its queue. A release dropped that way would leave the button or key down on the virtual device until it is pressed again. It takes a key event that arrives in the same instant as a hotplug, so it was rare. The check now asks for the switch state, which a mouse or keyboard does not have. Measured with a virtual device: a queued press and release were gone after the old check and are both read after the new one.
 - **Opening the ring no longer holds up the pointer on X11** - To open the ring outside KDE the daemon asks the desktop where the pointer is, and it did so on the thread that had just been woken by the button press. While that thread waits, no other thread of the runtime takes over waiting for input, so the pointer of the grabbed mouse stood still for as long as the query took: 124 to 183 ms on 3 of 57 presses in a 25 hour log on Cinnamon. The query now runs off those threads. For a button that reaches the daemon through the input device (a generic mouse, or the MX Master's fallback path) the pointer of that mouse still waits for its own query, nothing else does (Domi-cc, #210).
 - **A dependency that needs a newer Rust than the installer accepts fails a test** - `daemon/tests/rust_floor.rs` compares the highest rust-version among the locked crates with `MIN_CARGO_MINOR` in `install.sh`. CI builds with a current toolchain, so such a bump used to stay green and break source installs on older toolchains.
+- **The "Ring opacity" and "Travel per step" texts are translated** - Five Settings texts that came in with beta.7 and beta.8 (the ring opacity row with its two descriptions, and the thumb wheel's "Travel per step" row with its description) were English in every language. All 19 catalogs have them now.
 - **A flaky keypad test is fixed** - `a_locked_screen_blanks_the_keys_and_no_key_runs_until_unlock` failed now and then with its page painted twice: another test changed the process-wide page revision while it was counting. That test now waits its turn.
 
 ### Security
 
 - **serde_json 1.0.157**, with serde 1.0.230 - Clears RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659 (a stack overflow on deeply nested input among them). The daemon parses only its own configuration and local D-Bus calls with it.
+
+### Known issues
+
+- **A mouse that lies untouched can read "asleep" in Settings for up to a minute after a wake** - Its radio takes about 0.6 s to answer the first request, longer than the device scan waits. Buttons and the ring work during that time.
 
 ## [0.4.5-beta.8] - 2026-12-06
 

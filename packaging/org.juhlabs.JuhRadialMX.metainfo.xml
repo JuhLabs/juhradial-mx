@@ -89,6 +89,20 @@
   </keywords>
 
   <releases>
+    <release version="0.4.5~beta.9" date="2026-12-17" type="development">
+      <description>
+        <p>Ninth beta of 0.4.5: the installer leaves an existing Rust toolchain alone, Settings opens when the graphics driver fails, and with two Logitech receivers the mouse's own receiver is the one that is used</p>
+        <ul>
+          <li>The installer no longer conflicts with, or removes, a rustup that is already installed, and no longer stops on Debian 13 without backports</li>
+          <li>Settings starts on the software renderer when the graphics driver cannot give it a context, where it used to crash</li>
+          <li>Programs started from the radial menu get the session's Qt platform and are no longer forced onto XWayland</li>
+          <li>With two Logitech receivers plugged in, the daemon reads and grabs the receiver the mouse is on</li>
+          <li>Opening the ring no longer holds up the pointer on X11 desktops outside KDE</li>
+          <li>The thumb wheel's "Travel per step" starts at 10 on new installs</li>
+          <li>The ring opacity and thumb wheel texts are translated in all 19 languages</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.5~beta.8" date="2026-12-06" type="development">
       <description>
         <p>Eighth beta of 0.4.5: the daemon stays idle while the receiver is away, no more cursor pauses once a minute, and a ring opacity setting</p>
