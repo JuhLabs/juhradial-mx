@@ -2520,6 +2520,10 @@ msgstr "הסתרת הטבעת והצגת סמלי הפעולות בלבד"
 msgid "High"
 msgstr "גבוה"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "ערך גבוה יותר פירושו פחות רגישות למגע קל"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "היסטוריה"
@@ -2601,6 +2605,18 @@ msgid ""
 "How hard you press the panel to click it. Logitech's default sits between "
 "Medium and Hard"
 msgstr "כמה חזק אתם לוחצים על הפאנל כדי להקליק עליו. ברירת המחדל של Logitech נמצאת בין בינוני לחזק"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr "עד כמה רקע הטבעת אטום. סמלים ותוויות נשארים אטומים"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"עד כמה רקע הטבעת אטום. סמלים ותוויות נשארים אטומים. כאשר “%1” מופעל, מה "
+"שנראה דרכו מטושטש"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -4803,6 +4819,11 @@ msgstr "צבעי הטבעת השתנו"
 msgid "Ring hidden"
 msgstr "הטבעת מוסתרת"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "אטימות הטבעת"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "הטבעת מוצגת"
@@ -6204,6 +6225,10 @@ msgstr "טרנספורם, מצב עריכה, הוספה, חיפוש ונקודו
 #: settings-qt/assets/keypad/profiles.json
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr "הפעלה, קפיצה בזמן ועוצמת קול עבור כל נגן מדיה התומך ב-MPRIS."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "סיבוב לכל שלב"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

@@ -2568,6 +2568,10 @@ msgstr "रिंग छिपाकर केवल क्रिया आइ�
 msgid "High"
 msgstr "उच्च"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "अधिक मान पर हल्के स्पर्श के प्रति संवेदनशीलता कम होती है"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "इतिहास"
@@ -2653,6 +2657,18 @@ msgid ""
 msgstr ""
 "पैनल पर क्लिक करने के लिए कितना दबाव चाहिए। Logitech का डिफ़ॉल्ट मध्यम और कड़ा के बीच "
 "है"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr "रिंग की पृष्ठभूमि कितनी अपारदर्शी है। आइकन और लेबल पूरी तरह अपारदर्शी रहते हैं"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"रिंग की पृष्ठभूमि कितनी अपारदर्शी है। आइकन और लेबल पूरी तरह अपारदर्शी रहते हैं। “%1” चालू "
+"होने पर पीछे से दिखने वाला हिस्सा धुँधला दिखता है"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -4893,6 +4909,11 @@ msgstr "रिंग के रंग बदले गए"
 msgid "Ring hidden"
 msgstr "रिंग छिपी है"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "रिंग की अपारदर्शिता"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "रिंग दिखाई गई"
@@ -6321,6 +6342,10 @@ msgstr ""
 #: settings-qt/assets/keypad/profiles.json
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr "किसी भी MPRIS मीडिया प्लेयर के लिए प्लेबैक, सीक और वॉल्यूम।"
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "प्रति चरण घुमाव"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

@@ -2620,6 +2620,10 @@ msgstr "إخفاء الحلقة وعرض أيقونات الإجراءات فق�
 msgid "High"
 msgstr "مرتفع"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "القيمة الأعلى تقلل الحساسية للمسات الخفيفة"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "السجل"
@@ -2703,6 +2707,18 @@ msgid ""
 "How hard you press the panel to click it. Logitech's default sits between "
 "Medium and Hard"
 msgstr "قوة الضغط على اللوحة للنقر. افتراضي Logitech بين متوسط وقوي"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr "مدى عتامة خلفية الحلقة. تبقى الأيقونات والتسميات معتمة"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"مدى عتامة خلفية الحلقة. تبقى الأيقونات والتسميات معتمة. عند تفعيل “%1” يصبح "
+"ما يظهر من خلالها مموّهًا"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -4966,6 +4982,11 @@ msgstr "تغيرت ألوان الحلقة"
 msgid "Ring hidden"
 msgstr "الحلقة مخفية"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "عتامة الحلقة"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "الحلقة ظاهرة"
@@ -6420,6 +6441,10 @@ msgstr ""
 #: settings-qt/assets/keypad/profiles.json
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr "التحكم في التشغيل والتقديم ومستوى الصوت لأي مشغل وسائط يدعم MPRIS."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "مقدار الدوران لكل خطوة"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"
