@@ -92,7 +92,15 @@ Keyboard-shortcut button actions and thumb-wheel actions (volume, zoom, horizont
 
 The crates pinned in the committed `Cargo.lock` need Rust >= 1.88 (`zip` 9 needs 1.88, `zbus` 5 needs 1.87). Several distros ship an older toolchain (Ubuntu 24.04 ships Rust 1.75, Debian 13 ships 1.85), which cannot build the daemon.
 
-The installer checks the active Cargo version and, if it is older than 1.88 or missing entirely, bootstraps the official toolchain non-interactively:
+A Rust toolchain that is already installed is left alone. The installer adds the distro's Rust packages only when no `cargo` is on your `PATH`, because a packaged `rustup` conflicts with them: `pacman` and `zypper` stop, and `apt` removes `rustup` to install them.
+
+It then checks the active Cargo version. If it is 1.88 or newer, nothing happens. If it is older or missing and `rustup` is installed, the installer asks that `rustup` for the stable toolchain and uses it for this build only. Your default toolchain is not changed:
+
+```bash
+rustup toolchain install stable --profile minimal
+```
+
+With no `rustup` on the machine it bootstraps the official toolchain non-interactively:
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
@@ -155,7 +163,7 @@ sudo rm -f /etc/udev/rules.d/99-juhradialmx.rules /etc/udev/rules.d/70-juhradial
 
 ## Manual installation per distro
 
-Each manual path is: install dependencies, clone, build the daemon, then run. To get autostart, udev rules, the `input` group, and `ydotoold` set up exactly as the one-line installer does, prefer the installer or replicate the steps in [What the installer does](#what-the-installer-does).
+Each manual path is: install dependencies, clone, build the daemon, then run. If you already have a Rust toolchain (`rustup` or any other `cargo`), leave the Rust packages (`rust`, `rustc`, `cargo`) out of the lists below: the `rustup` package conflicts with them. To get autostart, udev rules, the `input` group, and `ydotoold` set up exactly as the one-line installer does, prefer the installer or replicate the steps in [What the installer does](#what-the-installer-does).
 
 ### Fedora
 
@@ -172,7 +180,7 @@ sudo dnf install -y \
     dbus-devel systemd-devel \
     libevdev-devel hidapi-devel \
     ydotool \
-    git make
+    git make gcc
 ```
 
 ### Ubuntu / Debian
@@ -243,7 +251,7 @@ sudo zypper install -y \
     dbus-1-devel systemd-devel \
     libevdev-devel libhidapi-devel \
     ydotool \
-    git make
+    git make gcc
 
 # layer-shell may not be in your enabled repos; safe to skip if unavailable
 sudo zypper install -y gtk4-layer-shell || true

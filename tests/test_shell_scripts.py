@@ -16,7 +16,7 @@ import pytest
 TESTS = Path(__file__).resolve().parent
 
 
-@pytest.mark.parametrize("script", ["test_launcher.sh", "test_install_user.sh", "test_install_upgrade.sh", "test_install_hyprland.sh", "test_install_fetch.sh"])
+@pytest.mark.parametrize("script", ["test_launcher.sh", "test_install_user.sh", "test_install_upgrade.sh", "test_install_hyprland.sh", "test_install_fetch.sh", "test_install_deps.sh"])
 def test_shell_script(script):
     if not shutil.which("bash") or not shutil.which("tar"):
         pytest.skip("needs bash and tar")
