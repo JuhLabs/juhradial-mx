@@ -251,7 +251,7 @@ The gesture button is diverted with HID++ raw XY while directional gestures are 
   "mode": "off",
   "invert": false,
   "speed": 1,
-  "threshold": 4
+  "threshold": 10
 }
 ```
 
@@ -260,7 +260,7 @@ The gesture button is diverted with HID++ raw XY while directional gestures are 
 | `mode` | string | `off` | `off`, `volume`, `scroll`, or `zoom` |
 | `invert` | bool | `false` | Reverse rotation direction (applied in software) |
 | `speed` | int | `1` | Action repeats per step, clamped to `1` to `8` |
-| `threshold` | int | `4` | Rotation counts that make one step, clamped to `1` to `40` (Settings offers `1` to `20`). Higher is less sensitive: a light brush of the wheel does nothing |
+| `threshold` | int | `10` | Rotation counts that make one step, clamped to `1` to `40` (Settings offers `1` to `20`). Higher is less sensitive: a light brush of the wheel does nothing. The MX Master 4 wheel reports 120 counts per turn, so `10` is 12 steps per turn |
 
 How modes behave:
 

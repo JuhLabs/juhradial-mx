@@ -525,7 +525,7 @@ class ScrollPage(Gtk.ScrolledWindow):
             Gtk.Orientation.HORIZONTAL, 1, 20, 1
         )
         self._thumb_threshold_scale.set_value(
-            config.get("thumbwheel", "threshold", default=4)
+            config.get("thumbwheel", "threshold", default=10)
         )
         self._thumb_threshold_scale.set_size_request(200, -1)
         self._thumb_threshold_scale.set_draw_value(False)

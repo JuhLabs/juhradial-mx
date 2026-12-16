@@ -890,7 +890,7 @@ DEFAULT_CONFIG = {
     },
     "pointer": {"speed": 5, "acceleration": True},
     "scroll": {"speed": 3},
-    "thumbwheel": {"mode": "off", "invert": False, "speed": 1, "threshold": 4},
+    "thumbwheel": {"mode": "off", "invert": False, "speed": 1, "threshold": 10},
     "buttons": {k: d for (k, _l, d) in BUTTON_SLOTS},
     # Start at Login defaults on (the installer writes the autostart entry).
     "app": {"start_at_login": True, "show_tray_icon": True, "suggest_profiles": True,

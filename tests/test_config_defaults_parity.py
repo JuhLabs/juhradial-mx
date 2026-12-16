@@ -77,6 +77,23 @@ def test_qml_fallbacks_agree_with_the_defaults():
     assert 'Backend.get("language", "system")' in (pages / "SettingsPage.qml").read_text()
 
 
+def test_thumbwheel_travel_per_step_has_one_default():
+    """#204: the daemon's default is the one both settings apps start from,
+    reset to and document. A different number in one of them would be merged
+    into config.json by the first unrelated save."""
+    daemon = int(re.search(r"fn default_thumbwheel_threshold\(\) -> u8 \{ (\d+) \}",
+                           _src("daemon/src/config.rs")).group(1))
+    assert daemon == 10
+    assert D["thumbwheel"]["threshold"] == daemon
+    qml = _src("settings-qt/qml/pages/ScrollPage.qml")
+    assert qml.count(f'cfg("thumbwheel.threshold", {daemon})') == 2
+    assert f"Backend.setThumbwheelThreshold({daemon}); twThr.value = {daemon}" in qml
+    assert f'config.get("thumbwheel", "threshold", default={daemon})' in _src("overlay/settings_page_scroll.py")
+    docs = _src("docs/configuration.md")
+    assert f'"threshold": {daemon}\n' in docs
+    assert f"| `threshold` | int | `{daemon}` |" in docs
+
+
 def test_language_list_offers_system_default_first():
     b = bk.Backend.__new__(bk.Backend)
     langs = bk.Backend.languages(b)
