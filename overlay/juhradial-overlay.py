@@ -60,17 +60,12 @@ def _wait_for_x11(timeout=12.0):
     return False
 
 
-from overlay_layer_shell import start_niri_layer_shell
+from overlay_layer_shell import restore_session_qt_platform, select_qt_platform, start_niri_layer_shell
 
 _LAYER_SHELL = start_niri_layer_shell()
 if _LAYER_SHELL is None:
     _wait_for_x11()
-# "xcb;wayland": Qt treats this as an ordered fallback list. If XWayland
-# still is not up (or is missing entirely), the overlay comes up on the
-# native wayland platform - positioning degrades but nothing crashes.
-os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"
-if _LAYER_SHELL is not None:
-    os.environ["QT_QPA_PLATFORM"] = "wayland;offscreen"
+_SESSION_QT_PLATFORM = select_qt_platform(_LAYER_SHELL)
 
 import math
 import shlex
@@ -1659,11 +1654,9 @@ def _export_overlay_bus(bus):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    if _LAYER_SHELL is not None:
-        # Qt has read "wayland;offscreen" for this process; apps started from
-        # slices and Settings inherit the usual value, so a Qt app without the
-        # wayland plugin still maps through XWayland instead of offscreen.
-        os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"
+    # Qt has read the menu's platform; Settings and the programs started from
+    # slices get the session's own value.
+    restore_session_qt_platform(_SESSION_QT_PLATFORM)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("JuhRadial MX")
     app.setDesktopFileName("juhradial-mx")

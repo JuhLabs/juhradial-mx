@@ -906,10 +906,24 @@ def open_settings():
     """
     qt_script = _settings_qt_script()
     if qt_script:
+        kwargs = {}
+        if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():
+            # The next tray click raises Settings with Activate (#65). KWin
+            # honours that raise for an XWayland window; a native Wayland
+            # window that is not the active one only gets demands-attention.
+            # So on KDE Settings keeps the menu's platform, as it always had.
+            # The session's own value goes along (empty when unset), for the
+            # menu that Settings can restart: see session_environment there.
+            kwargs["env"] = dict(
+                os.environ,
+                QT_QPA_PLATFORM="xcb;wayland",
+                JUHRADIAL_SESSION_QT_PLATFORM=os.environ.get("QT_QPA_PLATFORM", ""),
+            )
         subprocess.Popen(
             ["python3", qt_script],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            **kwargs,
         )
         return
 

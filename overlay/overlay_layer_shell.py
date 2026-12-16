@@ -22,6 +22,36 @@ def start_niri_layer_shell(environ=None, factory=None, log=print):
         return None
 
 
+def select_qt_platform(layer_shell, environ=None):
+    """Set QT_QPA_PLATFORM for the menu's own QApplication and return what the
+    session had there (None when unset), for restore_session_qt_platform.
+
+    "xcb;wayland" is an ordered fallback list: if XWayland still is not up (or
+    is missing entirely), the menu comes up on the native wayland platform,
+    positioning degrades but nothing crashes. With the layer-shell host the
+    Qt side only paints, off xcb.
+    """
+    env = os.environ if environ is None else environ
+    session_value = env.get("QT_QPA_PLATFORM")
+    env["QT_QPA_PLATFORM"] = "xcb;wayland" if layer_shell is None else "wayland;offscreen"
+    return session_value
+
+
+def restore_session_qt_platform(session_value, environ=None):
+    """Put the session's QT_QPA_PLATFORM back once the menu's QApplication
+    exists. Qt reads the variable when the application object is created, so
+    the menu keeps its platform, while Settings and the programs started from
+    slices get the session's value and not the menu's: otherwise Settings runs
+    under XWayland from the tray and natively from the app menu, and every Qt
+    program started from a slice is forced onto XWayland.
+    """
+    env = os.environ if environ is None else environ
+    if session_value is None:
+        env.pop("QT_QPA_PLATFORM", None)
+    else:
+        env["QT_QPA_PLATFORM"] = session_value
+
+
 class PointerAnchor:
     """Motion before enter cannot establish stationary-cursor placement."""
 

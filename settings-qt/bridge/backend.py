@@ -664,6 +664,24 @@ def monitor_sees_xwayland_only(env=None):
     return focus_sees_xwayland_only(env) and "GNOME" not in desk
 
 
+def session_environment(env=None):
+    """The environment for a radial menu that Settings starts.
+
+    Opened from the tray on KDE, Settings runs with the menu's Qt platform and
+    gets the session's own value in JUHRADIAL_SESSION_QT_PLATFORM (empty when
+    the session sets none). A menu started with Settings' value would take the
+    forced platform for the session's and hand it to every program started
+    from a slice, so the session's value is put back here.
+    """
+    env = dict(os.environ if env is None else env)
+    session_value = env.pop("JUHRADIAL_SESSION_QT_PLATFORM", None)
+    if session_value:
+        env["QT_QPA_PLATFORM"] = session_value
+    elif session_value is not None:
+        env.pop("QT_QPA_PLATFORM", None)
+    return env
+
+
 def detect_desktop_key(env=None):
     """Desktop-defaults key for Auto-detect: kde, gnome, cosmic or generic."""
     desk = (env if env is not None else os.environ).get("XDG_CURRENT_DESKTOP", "").lower()
@@ -6128,6 +6146,7 @@ class Backend(QObject):
         launcher = self._find_launcher()
         try:
             subprocess.Popen(["sh", "-c", 'sleep 1; exec "$0"', launcher], start_new_session=True,
+                             env=session_environment(),
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self.notify(_("Restarting the radial menu…"), "info")
         except OSError as e:
