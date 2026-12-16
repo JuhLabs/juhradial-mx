@@ -464,6 +464,14 @@ impl HidrawHandler {
         Self::listener_node_in(&crate::hidpp::hidraw_class_dir(), manager_path, mouse_node, last)
     }
 
+    /// The receiver (or Bluetooth link) of a node identity as `listener_node`
+    /// remembers it, in the form the evdev scan compares input nodes with
+    /// (`evdev::receiver_key`).
+    pub fn receiver_of(identity: &str) -> Option<String> {
+        let mut fields = identity.split('|').skip(1);
+        crate::evdev::receiver_key(fields.next()?, fields.next()?)
+    }
+
     fn listener_node_in(
         class_dir: &std::path::Path,
         manager_path: Option<PathBuf>,
@@ -1842,6 +1850,46 @@ mod tests {
             let dir = class_dir(&[("hidraw4", adapter, "11:11:11:11:11:11"), ("hidraw5", adapter, "22:22:22:22:22:22")]);
             let mouse = HidrawHandler::node_identity_in(dir.path(), Path::new("/dev/hidraw5")).unwrap();
             assert_eq!(HidrawHandler::find_by_identity_in(dir.path(), &mouse), Some(PathBuf::from("/dev/hidraw5")));
+        }
+
+        /// Issue #230: the input scan has to end up on the receiver this side
+        /// reached the mouse on. Its nodes are other interfaces of that
+        /// receiver, so only the port (and over Bluetooth the two addresses)
+        /// can be compared.
+        #[test]
+        fn the_receiver_of_a_node_is_what_the_input_scan_compares() {
+            let dir = class_dir(&[("hidraw9", MOUSE_RECEIVER, "")]);
+            let identity = HidrawHandler::node_identity_in(dir.path(), Path::new("/dev/hidraw9")).unwrap();
+            let port = MOUSE_RECEIVER.rsplit_once('/').unwrap().0;
+            assert_eq!(
+                HidrawHandler::receiver_of(&identity),
+                crate::evdev::receiver_key(&format!("{port}/input1"), "")
+            );
+            assert_ne!(
+                HidrawHandler::receiver_of(&identity),
+                crate::evdev::receiver_key(KEYBOARD_RECEIVER, "")
+            );
+
+            let (adapter, mouse) = ("a0:b1:c2:d3:e4:f5", "d0:11:22:33:44:55");
+            let bluetooth = tempfile::tempdir().unwrap();
+            add_node(bluetooth.path(), "hidraw3", "0005:0000046D:0000B042", adapter, mouse);
+            let identity =
+                HidrawHandler::node_identity_in(bluetooth.path(), Path::new("/dev/hidraw3")).unwrap();
+            assert_eq!(HidrawHandler::receiver_of(&identity), crate::evdev::receiver_key(adapter, mouse));
+        }
+
+        /// A Unifying receiver bound by hid-logitech-dj: HID++ is reached on
+        /// the receiver's own input2 node (C52B, no uniq), the input node is
+        /// the DJ child, phys "<receiver phys>:<index>", uniq the serial.
+        #[test]
+        fn a_unifying_dj_child_is_on_the_receiver_its_hidpp_node_is_on() {
+            let dir = tempfile::tempdir().unwrap();
+            add_node(dir.path(), "hidraw2", "0003:0000046D:0000C52B", MOUSE_RECEIVER, "");
+            let identity = HidrawHandler::node_identity_in(dir.path(), Path::new("/dev/hidraw2")).unwrap();
+            assert_eq!(
+                HidrawHandler::receiver_of(&identity),
+                crate::evdev::receiver_key(&format!("{MOUSE_RECEIVER}:1"), "1a-2b-3c-4d")
+            );
         }
 
         #[test]

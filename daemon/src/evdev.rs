@@ -17,7 +17,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
-use tokio::sync::{mpsc, Notify};
+use tokio::sync::{mpsc, watch, Notify};
 
 /// Name of the uinput virtual device created for button suppression.
 ///
@@ -98,6 +98,203 @@ fn may_be_logitech(sysfs_input: &std::path::Path, event: &str) -> bool {
     input_vendor(sysfs_input, event).is_none_or(|vendor| vendor == LOGITECH_VENDOR_ID)
 }
 
+/// Which receiver, or which Bluetooth link, an input or hidraw node belongs
+/// to: its `phys` up to the interface part, and its `uniq`. A Bolt receiver
+/// is one USB device with several interfaces (`usb-0000:00:14.0-4/input1`
+/// carries the mouse's buttons, `.../input2` its HID++ channel), so the port
+/// is what its nodes share, and two receivers of the same vendor:product
+/// differ in nothing else. Over Bluetooth `phys` is the adapter and `uniq`
+/// the mouse's address. On USB the port alone counts: under hid-logitech-dj a
+/// Unifying mouse is a child node of its receiver (`.../input2:1`) with its
+/// serial as `uniq`, while HID++ answers on the receiver's node, which has
+/// none. None for a node with no physical path (a virtual device).
+pub fn receiver_key(phys: &str, uniq: &str) -> Option<String> {
+    let (port, uniq) = phys.rsplit_once('/').map_or((phys, uniq), |(port, _interface)| (port, ""));
+    (!port.is_empty()).then(|| format!("{port}|{uniq}"))
+}
+
+/// `candidates` with the nodes on `receiver` first, each group in the order
+/// it came in. With no receiver known, or with none of its nodes present,
+/// the order is the caller's: the first match by number, as before
+/// (issue #230).
+#[cfg(target_os = "linux")]
+fn prefer_receiver(
+    candidates: Vec<PathBuf>,
+    sysfs_input: &std::path::Path,
+    receiver: Option<&str>,
+) -> Vec<PathBuf> {
+    let Some(receiver) = receiver else {
+        return candidates;
+    };
+    let on_receiver = |path: &PathBuf| {
+        path.file_name().and_then(|name| name.to_str()).is_some_and(|event| {
+            let attr = |name| input_attr(sysfs_input, event, name).unwrap_or_default();
+            receiver_key(&attr("phys"), &attr("uniq")).as_deref() == Some(receiver)
+        })
+    };
+    let (mut ordered, rest): (Vec<_>, Vec<_>) = candidates.into_iter().partition(on_receiver);
+    ordered.extend(rest);
+    ordered
+}
+
+/// Whether a session on `held` should make way for `pick`, the node a fresh
+/// scan takes, when the mouse answers HID++ on `mouse_receiver`: only when
+/// `held` is on another receiver and `pick` is on the mouse's. A scan that
+/// comes back with a node off the mouse's receiver (its receiver is away, so
+/// the scan fell back to the first by number) changes nothing.
+#[cfg(target_os = "linux")]
+fn should_leave(held: &DeviceInfo, pick: &DeviceInfo, mouse_receiver: &str) -> bool {
+    held.receiver.as_deref() != Some(mouse_receiver) && pick.receiver.as_deref() == Some(mouse_receiver)
+}
+
+/// One session's view of the receiver the mouse answers HID++ on, as the
+/// hidraw loop publishes it (issue #230). The generic mouse follows none.
+#[cfg(target_os = "linux")]
+struct MouseReceiver {
+    published: Option<watch::Receiver<Option<String>>>,
+    /// Set while the mouse is on another receiver whose node is present and
+    /// only a key held on the node of this session keeps it here: when to
+    /// ask again.
+    retry_at: Option<tokio::time::Instant>,
+    /// Looks left after the last event, see `LEAVE_LOOKS`.
+    looks_left: u8,
+}
+
+#[cfg(target_os = "linux")]
+impl MouseReceiver {
+    fn new(published: Option<watch::Receiver<Option<String>>>) -> Self {
+        Self { published, retry_at: None, looks_left: 0 }
+    }
+
+    /// An input hotplug, a newly said receiver or a session that starts off
+    /// the mouse's receiver: the looks that may follow start over.
+    fn refill(&mut self) {
+        self.looks_left = LEAVE_LOOKS;
+    }
+
+    /// One more look in `LEAVE_RETRY`, while any are left.
+    fn look_again(&mut self) {
+        if self.looks_left > 0 {
+            self.looks_left -= 1;
+            self.retry_at = Some(tokio::time::Instant::now() + LEAVE_RETRY);
+        }
+    }
+
+    /// The receiver as published now. What `changed` reports afterwards is a
+    /// change that came later.
+    fn current(&mut self) -> Option<String> {
+        self.published.as_mut().and_then(|published| published.borrow_and_update().clone())
+    }
+
+    /// Resolves when another receiver is published; never without a
+    /// subscription, or once the publishing side is gone.
+    async fn changed(&mut self) {
+        let changed = match self.published.as_mut() {
+            Some(published) => published.changed().await.is_ok(),
+            None => false,
+        };
+        if !changed {
+            std::future::pending::<()>().await;
+        }
+    }
+
+    /// Whether the session on `held` should end so that the next scan takes
+    /// the input node of the mouse's receiver.
+    ///
+    /// Only when that node is there, and only with no key down on the held
+    /// one: dropping a grab under a held button leaves it down for the whole
+    /// seat (issue #150). A key that is down sets `retry_at`, and the caller
+    /// asks again then. In every other case the session stays: no receiver
+    /// known, the held node already on it, or its node away (a scan then
+    /// falls back to the first by number, which is no reason to move).
+    ///
+    /// Two things say a key is down. `unsettled` (see `session_unsettled`):
+    /// the virtual mouse or a macro still has a key pressed as far as this
+    /// session has told them. And the kernel, through `kernel_held`. The
+    /// kernel alone is not enough: it reports a key as up while the release
+    /// still waits in the session's queue. Its answer (EVIOCGKEY) also
+    /// removes the unread key events of the handle it is asked on, so the
+    /// question goes to a handle of its own (`key_probe`), and to the
+    /// blocking pool, because closing an input node is slow.
+    async fn calls_away(
+        &mut self,
+        held: &DeviceInfo,
+        unsettled: bool,
+        kernel_held: impl FnOnce() -> std::io::Result<bool> + Send + 'static,
+    ) -> bool {
+        self.retry_at = None;
+        let Some(receiver) = self.current() else {
+            return false;
+        };
+        if held.receiver.as_deref() == Some(receiver.as_str()) {
+            return false;
+        }
+        if unsettled {
+            self.retry_at = Some(tokio::time::Instant::now() + LEAVE_RETRY);
+            return false;
+        }
+        let pick = EvdevHandler::find_with(false, Some(receiver.clone())).await.ok();
+        let Some(pick) = pick.filter(|pick| should_leave(held, pick, &receiver)) else {
+            // Its node is away, or there and not open to this user yet.
+            self.look_again();
+            return false;
+        };
+        let kernel_held =
+            tokio::task::spawn_blocking(kernel_held).await.unwrap_or_else(|e| Err(std::io::Error::other(e)));
+        match kernel_held {
+            Ok(false) => {
+                tracing::info!(
+                    from = %held.path.display(),
+                    to = %pick.path.display(),
+                    "The mouse answers on another receiver: moving to its input node"
+                );
+                true
+            }
+            Ok(true) => {
+                self.retry_at = Some(tokio::time::Instant::now() + LEAVE_RETRY);
+                false
+            }
+            Err(_) => false,
+        }
+    }
+}
+
+/// The keys a session has read a press for and no release yet: what the
+/// virtual mouse and the macro engine were last told about them.
+#[cfg(target_os = "linux")]
+#[derive(Default)]
+struct KeysReadDown(HashSet<u16>);
+
+#[cfg(target_os = "linux")]
+impl KeysReadDown {
+    /// A key event as read: 1 is a press, 0 a release. Autorepeat changes
+    /// nothing.
+    fn note(&mut self, code: u16, value: i32) {
+        match value {
+            1 => {
+                self.0.insert(code);
+            }
+            0 => {
+                self.0.remove(&code);
+            }
+            _ => {}
+        }
+    }
+
+    fn any(&self) -> bool {
+        !self.0.is_empty()
+    }
+}
+
+/// Whether a session still owes the virtual mouse or a macro a release: it
+/// has read a press without its release, or it has read events of a frame
+/// that has not ended. A release goes to the virtual mouse with the rest of
+/// its frame, so until then the button is still down there.
+#[cfg(target_os = "linux")]
+fn session_unsettled(keys: &KeysReadDown, frame: &[evdev::InputEvent]) -> bool {
+    keys.any() || !frame.is_empty()
+}
+
 /// Run a device scan on the blocking pool and hand back its result. A scan
 /// opens and closes input nodes; on a runtime worker those waits hold up
 /// everything else that worker drives, the forwarding of the grabbed mouse
@@ -118,9 +315,9 @@ where
 
 /// The `/dev/input/eventN` nodes a scan has to open, lowest number first,
 /// without the ones `may_match` rules out from sysfs. Numeric order matters:
-/// physical mice sit below virtual devices, and with two Bolt receivers of
-/// the same vendor:product the mouse's (event4) comes before the keyboard's
-/// (event10).
+/// physical mice sit below virtual devices. Which of two Bolt receivers has
+/// the lower numbers is chance and changes with every replug: the MX scan
+/// settles that with `prefer_receiver`.
 #[cfg(target_os = "linux")]
 fn scan_candidates(
     dev_input: &std::path::Path,
@@ -193,6 +390,8 @@ pub struct DeviceInfo {
     pub is_mx_master_4: bool,
     /// Whether this is a generic (non-Logitech) mouse detected as fallback
     pub is_generic_mouse: bool,
+    /// The receiver or Bluetooth link the node is on (see `receiver_key`)
+    pub receiver: Option<String>,
 }
 
 /// evdev handler for MX Master 4 and generic mice
@@ -251,6 +450,9 @@ pub struct EvdevHandler {
     /// virtual mouse through a hotplug of some other device and only ends the
     /// session when the kernel no longer backs the device it holds (issue #150).
     hotplug: Option<Arc<Notify>>,
+    /// The receiver the mouse answers HID++ on, published by the hidraw
+    /// loop (issue #230). None for the generic mouse.
+    mouse_receiver: Option<watch::Receiver<Option<String>>>,
     /// A CursorMoved was dropped since the last delivered one, so the release
     /// re-sends the final position first.
     cursor_update_dropped: bool,
@@ -325,6 +527,20 @@ const GRAB_RELEASE_POLL: Duration = Duration::from_millis(20);
 #[cfg(target_os = "linux")]
 const GRAB_RELEASE_MAX_WAIT: Duration = Duration::from_secs(30);
 
+/// How long a session waits before it asks again whether it may move to the
+/// mouse's receiver, after a held key kept it on the node it has.
+#[cfg(target_os = "linux")]
+const LEAVE_RETRY: Duration = Duration::from_millis(500);
+
+/// How many more times a session that is off the mouse's receiver looks for
+/// that receiver's node after an event, one `LEAVE_RETRY` apart. A node that
+/// was just created is in /dev before udev lets this user open it, and the
+/// scan passes over what it cannot open: seen on hardware as PermissionDenied
+/// on the first node of a receiver that had just come back, with no later
+/// event to look again on. Bounded, so a receiver that stays away costs a few
+/// scans per hotplug and nothing in between (issue #225).
+const LEAVE_LOOKS: u8 = 4;
+
 /// Open `path` again and grab it once no key or button on it is held.
 ///
 /// A key held across the grab has its press and release split between two
@@ -376,12 +592,38 @@ fn any_key_held(device: &evdev::Device) -> std::io::Result<bool> {
     Ok(device.get_key_state()?.iter().next().is_some())
 }
 
+/// The question whether a key is down on the node `stream` reads, to be asked
+/// on a handle of its own: the kernel's answer removes the unread key events
+/// of the handle it is asked on, and those of `stream` are still to be read.
+/// A node number that was freed and reused in between is refused.
+#[cfg(target_os = "linux")]
+fn key_probe(
+    path: &std::path::Path,
+    stream: &evdev::Device,
+) -> impl FnOnce() -> std::io::Result<bool> + Send + 'static {
+    let path = path.to_path_buf();
+    let identity = device_identity(stream);
+    move || {
+        let probe = evdev::Device::open(&path)?;
+        if device_identity(&probe) != identity {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "the input node now belongs to another device",
+            ));
+        }
+        any_key_held(&probe)
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn device_identity(device: &evdev::Device) -> (evdev::InputId, Option<String>, Option<String>, Option<String>) {
+    let owned = |text: Option<&str>| text.map(str::to_string);
+    (device.input_id(), owned(device.physical_path()), owned(device.unique_name()), owned(device.name()))
+}
+
 #[cfg(target_os = "linux")]
 fn same_device(a: &evdev::Device, b: &evdev::Device) -> bool {
-    a.input_id() == b.input_id()
-        && a.physical_path() == b.physical_path()
-        && a.unique_name() == b.unique_name()
-        && a.name() == b.name()
+    device_identity(a) == device_identity(b)
 }
 
 /// [`grab_when_released`] with the device access and the pause injected.
@@ -468,6 +710,7 @@ impl EvdevHandler {
             gaming_mode: None,
             gesture_tracker: None,
             hotplug: None,
+            mouse_receiver: None,
             cursor_update_dropped: false,
             grab_disabled: false,
         }
@@ -498,6 +741,7 @@ impl EvdevHandler {
             gaming_mode: None,
             gesture_tracker: None,
             hotplug: None,
+            mouse_receiver: None,
             cursor_update_dropped: false,
             grab_disabled: false,
         }
@@ -518,6 +762,13 @@ impl EvdevHandler {
     /// device that is gone is noticed even when its node lingers.
     pub fn set_hotplug(&mut self, hotplug: Arc<Notify>) {
         self.hotplug = Some(hotplug);
+    }
+
+    /// Follow the receiver the mouse answers HID++ on (see `receiver_key`),
+    /// so that with two Logitech receivers plugged in the input node of the
+    /// mouse's own receiver is the one that is read and grabbed (issue #230).
+    pub fn set_mouse_receiver(&mut self, receiver: watch::Receiver<Option<String>>) {
+        self.mouse_receiver = Some(receiver);
     }
 
     /// Share the live KWin availability flag so the gesture handler can pick the
@@ -602,13 +853,37 @@ impl EvdevHandler {
     /// `find_any_mouse()` (generic) or `find_device()`, for async callers:
     /// the scan runs on the blocking pool.
     pub async fn find(generic: bool) -> Result<DeviceInfo, EvdevError> {
-        scan_off_runtime(move || if generic { Self::find_any_mouse() } else { Self::find_device() }).await
+        Self::find_with(generic, None).await
+    }
+
+    /// The device a session of this handler would read now: as `find`, and
+    /// for the MX mouse the node on the receiver it answers HID++ on, when
+    /// that is known and present.
+    pub async fn find_own(&self) -> Result<DeviceInfo, EvdevError> {
+        let receiver = self.mouse_receiver.as_ref().and_then(|receiver| receiver.borrow().clone());
+        Self::find_with(self.generic_mode, receiver).await
+    }
+
+    async fn find_with(generic: bool, receiver: Option<String>) -> Result<DeviceInfo, EvdevError> {
+        scan_off_runtime(move || {
+            if generic {
+                Self::find_any_mouse()
+            } else {
+                Self::find_device_on(receiver.as_deref())
+            }
+        })
+        .await
     }
 
     /// Scan /dev/input/ for MX Master 4 device
     ///
     /// Returns the first matching device found.
     pub fn find_device() -> Result<DeviceInfo, EvdevError> {
+        Self::find_device_on(None)
+    }
+
+    /// As `find_device`, with the nodes of `receiver` looked at first.
+    fn find_device_on(receiver: Option<&str>) -> Result<DeviceInfo, EvdevError> {
         // On non-Linux systems, return an error
         #[cfg(not(target_os = "linux"))]
         {
@@ -618,13 +893,13 @@ impl EvdevHandler {
 
         #[cfg(target_os = "linux")]
         {
-            Self::scan_linux_devices()
+            Self::scan_linux_devices(receiver)
         }
     }
 
     /// Scan all input devices on Linux
     #[cfg(target_os = "linux")]
-    fn scan_linux_devices() -> Result<DeviceInfo, EvdevError> {
+    fn scan_linux_devices(receiver: Option<&str>) -> Result<DeviceInfo, EvdevError> {
 
         let input_dir = PathBuf::from("/dev/input");
         if !input_dir.exists() {
@@ -632,9 +907,10 @@ impl EvdevHandler {
             return Err(EvdevError::DeviceNotFound);
         }
 
-        let candidates = scan_candidates(&input_dir, std::path::Path::new(SYSFS_INPUT), may_be_logitech)
+        let sysfs_input = std::path::Path::new(SYSFS_INPUT);
+        let candidates = scan_candidates(&input_dir, sysfs_input, may_be_logitech)
             .map_err(EvdevError::IoError)?;
-        for path in candidates {
+        for path in prefer_receiver(candidates, sysfs_input, receiver) {
             match Self::check_device(&path) {
                 Ok(Some(info)) => {
                     tracing::info!(
@@ -761,6 +1037,7 @@ impl EvdevHandler {
                 product_id,
                 is_mx_master_4: false,
                 is_generic_mouse: true,
+                receiver: receiver_key(phys, device.unique_name().unwrap_or("")),
             });
         }
 
@@ -821,6 +1098,10 @@ impl EvdevHandler {
             product_id,
             is_mx_master_4,
             is_generic_mouse: false,
+            receiver: receiver_key(
+                device.physical_path().unwrap_or(""),
+                device.unique_name().unwrap_or(""),
+            ),
         }))
     }
 
@@ -883,9 +1164,19 @@ impl EvdevHandler {
         let hotplug = self.hotplug.clone();
         let mut next_hotplug = std::pin::pin!(wait_for_hotplug(hotplug.as_deref()));
 
+        // The receiver the mouse answers HID++ on, as the scan below uses
+        // it: the loop is then told only about a change that comes later.
+        let mut mouse_receiver = MouseReceiver::new(self.mouse_receiver.clone());
+
         // Find the device based on mode
-        let device_info = Self::find(self.generic_mode).await?;
+        let device_info = Self::find_with(self.generic_mode, mouse_receiver.current()).await?;
         self.device_path = Some(device_info.path.clone());
+        // The scan may itself have passed over a node that was not open to
+        // this user yet: `calls_away` settles whether there is one to wait for.
+        if !self.generic_mode {
+            mouse_receiver.refill();
+            mouse_receiver.look_again();
+        }
 
         // Open the device for reading
         let mut device = Device::open(&device_info.path).map_err(|e| {
@@ -989,6 +1280,7 @@ impl EvdevHandler {
         // collect events and emit the full batch when SYN_REPORT arrives.
         let mut event_batch: Vec<evdev::InputEvent> = Vec::with_capacity(8);
         let mut stall = StallDetector::default();
+        let mut keys_read_down = KeysReadDown::default();
 
         // Hotplug notifications are taken here instead of by cancelling this
         // future from the outside: cancelling drops the device handle, which
@@ -999,12 +1291,41 @@ impl EvdevHandler {
         // only when the held device is gone: the dead-node case the hotplug
         // arm from #104 guarded against, now told apart from a live node by
         // the kernel itself.
+        //
+        // One more reason ends it (issue #230): the mouse answers on another
+        // receiver whose input node is present, and no key is down here.
         loop {
+            let retry_at = mouse_receiver.retry_at;
             let next = tokio::select! {
                 next = events.next_event() => next,
+                _ = mouse_receiver.changed() => {
+                    mouse_receiver.refill();
+                    let unsettled = session_unsettled(&keys_read_down, &event_batch);
+                    let kernel_held = key_probe(&device_info.path, events.device());
+                    if mouse_receiver.calls_away(&device_info, unsettled, kernel_held).await {
+                        return Err(EvdevError::ReceiverChanged);
+                    }
+                    continue;
+                }
+                _ = tokio::time::sleep_until(retry_at.unwrap_or_else(tokio::time::Instant::now)),
+                    if retry_at.is_some() =>
+                {
+                    let unsettled = session_unsettled(&keys_read_down, &event_batch);
+                    let kernel_held = key_probe(&device_info.path, events.device());
+                    if mouse_receiver.calls_away(&device_info, unsettled, kernel_held).await {
+                        return Err(EvdevError::ReceiverChanged);
+                    }
+                    continue;
+                }
                 _ = &mut next_hotplug => {
                     next_hotplug.set(wait_for_hotplug(hotplug.as_deref()));
                     if device_is_alive(events.device()) {
+                        mouse_receiver.refill();
+                        let unsettled = session_unsettled(&keys_read_down, &event_batch);
+                        let kernel_held = key_probe(&device_info.path, events.device());
+                        if mouse_receiver.calls_away(&device_info, unsettled, kernel_held).await {
+                            return Err(EvdevError::ReceiverChanged);
+                        }
                         tracing::info!(
                             "Input hotplug elsewhere, keeping {:?} [{}]",
                             device_info.path,
@@ -1022,6 +1343,10 @@ impl EvdevHandler {
             };
             match next {
                 Ok(event) => {
+                    if event.event_type() == EventType::KEY {
+                        keys_read_down.note(event.code(), event.value());
+                    }
+
                     // Determine if this event should be suppressed from the OS.
                     // Only suppress KEY press/release (value 0 or 1) for macro-bound buttons.
                     let is_suppressed_key = event.event_type() == EventType::KEY
@@ -1379,6 +1704,9 @@ pub enum EvdevError {
     PermissionDenied,
     /// I/O error
     IoError(std::io::Error),
+    /// The mouse answers on another receiver, whose input node is present:
+    /// the session ended so that the next scan takes that node.
+    ReceiverChanged,
 }
 
 impl std::fmt::Display for EvdevError {
@@ -1390,6 +1718,7 @@ impl std::fmt::Display for EvdevError {
                 "Permission denied. Ensure udev rules are installed and user is in 'input' group."
             ),
             EvdevError::IoError(e) => write!(f, "I/O error: {}", e),
+            EvdevError::ReceiverChanged => write!(f, "The mouse is on another receiver"),
         }
     }
 }
@@ -2136,5 +2465,275 @@ mod tests {
         let runtime_thread = std::thread::current().id();
         let scan_thread = scan_off_runtime(|| Ok(std::thread::current().id())).await.unwrap();
         assert_ne!(scan_thread, runtime_thread);
+    }
+
+    // --- issue #230: two Logitech receivers, and the mouse is on one of them ---
+
+    #[test]
+    fn a_receiver_is_its_usb_port_and_a_bluetooth_link_its_two_addresses() {
+        assert_eq!(receiver_key("usb-0000:00:14.0-4/input1", "").as_deref(), Some("usb-0000:00:14.0-4|"));
+        // The mouse's buttons and its HID++ channel: two interfaces, one receiver.
+        assert_eq!(
+            receiver_key("usb-0000:00:14.0-4/input1", ""),
+            receiver_key("usb-0000:00:14.0-4/input2", "")
+        );
+        // A port whose name starts like another port's is another receiver.
+        assert_ne!(
+            receiver_key("usb-0000:00:14.0-9/input1", ""),
+            receiver_key("usb-0000:00:14.0-9.1/input1", "")
+        );
+        // Bluetooth: the adapter, and which mouse.
+        assert_eq!(
+            receiver_key("a0:b1:c2:d3:e4:f5", "d0:11:22:33:44:55").as_deref(),
+            Some("a0:b1:c2:d3:e4:f5|d0:11:22:33:44:55")
+        );
+        assert_ne!(
+            receiver_key("a0:b1:c2:d3:e4:f5", "d0:11:22:33:44:55"),
+            receiver_key("a0:b1:c2:d3:e4:f5", "d0:11:22:33:44:66")
+        );
+        // A Unifying mouse under hid-logitech-dj: a child of the receiver,
+        // with its serial as uniq, is on the receiver HID++ answers on.
+        assert_eq!(
+            receiver_key("usb-0000:00:14.0-4/input2:1", "1a-2b-3c-4d"),
+            receiver_key("usb-0000:00:14.0-4/input2", "")
+        );
+        // A virtual device is on no receiver.
+        assert_eq!(receiver_key("", ""), None);
+    }
+
+    const KEYBOARD_PORT: &str = "usb-0000:00:14.0-9.1";
+    const MOUSE_PORT: &str = "usb-0000:00:14.0-4";
+
+    /// Two Bolt receivers of the same vendor:product. The keyboard's has the
+    /// lower event numbers, so the first match by number is the wrong one.
+    #[cfg(target_os = "linux")]
+    fn two_receivers() -> (Vec<PathBuf>, tempfile::TempDir) {
+        let keyboard_node = format!("{KEYBOARD_PORT}/input1");
+        let mouse_node = format!("{MOUSE_PORT}/input1");
+        let tree = sysfs_tree(&[
+            ("event4", Some("1943"), Some(&keyboard_node), Some("046d")),
+            ("event5", Some("0"), Some(&keyboard_node), Some("046d")),
+            ("event12", Some("1943"), Some(&mouse_node), Some("046d")),
+            ("event13", Some("0"), Some(&mouse_node), Some("046d")),
+            // The daemon's own virtual mouse: no physical path.
+            ("event20", Some("3"), Some(""), Some("046d")),
+        ]);
+        let candidates = ["event4", "event5", "event12", "event13", "event20"]
+            .map(|event| PathBuf::from("/dev/input").join(event))
+            .to_vec();
+        (candidates, tree)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn scan_order(candidates: Vec<PathBuf>, tree: &tempfile::TempDir, receiver: Option<&str>) -> Vec<String> {
+        prefer_receiver(candidates, tree.path(), receiver)
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect()
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_scan_starts_with_the_receiver_the_mouse_answers_on() {
+        let (candidates, tree) = two_receivers();
+        let receiver = receiver_key(&format!("{MOUSE_PORT}/input2"), "");
+        assert_eq!(
+            scan_order(candidates, &tree, receiver.as_deref()),
+            ["event12", "event13", "event4", "event5", "event20"]
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_scan_is_the_first_by_number_while_no_receiver_is_known() {
+        let (candidates, tree) = two_receivers();
+        assert_eq!(
+            scan_order(candidates, &tree, None),
+            ["event4", "event5", "event12", "event13", "event20"]
+        );
+    }
+
+    /// The mouse's receiver is away (a KVM, a replug into another port): the
+    /// scan falls back to the first by number, it does not wait for a port
+    /// that may never come back.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_scan_is_the_first_by_number_while_the_mouses_receiver_is_away() {
+        let (candidates, tree) = two_receivers();
+        let away = receiver_key("usb-0000:00:14.0-7/input2", "");
+        assert_eq!(
+            scan_order(candidates.clone(), &tree, away.as_deref()),
+            ["event4", "event5", "event12", "event13", "event20"]
+        );
+        // Port 9 is not port 9.1.
+        let prefix = receiver_key("usb-0000:00:14.0-9/input2", "");
+        assert_eq!(
+            scan_order(candidates, &tree, prefix.as_deref()),
+            ["event4", "event5", "event12", "event13", "event20"]
+        );
+    }
+
+    /// A Bolt receiver left plugged in while the mouse is on Bluetooth.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_scan_starts_with_the_bluetooth_mouse_when_that_is_where_it_answers() {
+        let tree = sysfs_tree(&[
+            ("event4", Some("1943"), Some("usb-0000:00:14.0-4/input1"), Some("046d")),
+            ("event30", Some("1943"), Some("a0:b1:c2:d3:e4:f5"), Some("046d")),
+            // Another Logitech device on the same adapter.
+            ("event31", Some("1943"), Some("a0:b1:c2:d3:e4:f5"), Some("046d")),
+        ]);
+        std::fs::write(tree.path().join("event30/device/uniq"), "d0:11:22:33:44:55\n").unwrap();
+        std::fs::write(tree.path().join("event31/device/uniq"), "d0:11:22:33:44:66\n").unwrap();
+        let candidates =
+            ["event4", "event30", "event31"].map(|event| PathBuf::from("/dev/input").join(event)).to_vec();
+        let receiver = receiver_key("a0:b1:c2:d3:e4:f5", "d0:11:22:33:44:55");
+        assert_eq!(scan_order(candidates, &tree, receiver.as_deref()), ["event30", "event4", "event31"]);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn node(path: &str, receiver: Option<&str>) -> DeviceInfo {
+        DeviceInfo {
+            path: PathBuf::from(path),
+            name: "Logitech USB Receiver Mouse".to_string(),
+            vendor_id: LOGITECH_VENDOR_ID,
+            product_id: 0xC548,
+            is_mx_master_4: true,
+            is_generic_mouse: false,
+            receiver: receiver.map(str::to_string),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_session_leaves_only_for_a_node_on_the_mouses_receiver() {
+        let mouse = receiver_key(&format!("{MOUSE_PORT}/input2"), "").unwrap();
+        let keyboard = receiver_key(&format!("{KEYBOARD_PORT}/input1"), "");
+        let wrong = node("/dev/input/event4", keyboard.as_deref());
+        let right = node("/dev/input/event12", Some(&mouse));
+        assert!(should_leave(&wrong, &right, &mouse));
+        // Already on the mouse's receiver.
+        assert!(!should_leave(&right, &right, &mouse));
+        // The mouse's receiver is away and the scan comes back with the node
+        // the session has: the same node again means keep (issues #121, #125).
+        assert!(!should_leave(&wrong, &wrong, &mouse));
+        // ... or with some third node that is not on the mouse's receiver either.
+        assert!(!should_leave(&wrong, &node("/dev/input/event2", Some("usb-0000:00:14.0-1|")), &mouse));
+        // A node with no physical path is never a reason to move.
+        assert!(!should_leave(&wrong, &node("/dev/input/event20", None), &mouse));
+    }
+
+    #[cfg(target_os = "linux")]
+    /// The looks after an event are few: a receiver that stays away must not
+    /// turn into a scan every half second (issue #225).
+    #[tokio::test]
+    async fn a_session_off_the_mouses_receiver_looks_again_a_few_times_only() {
+        let mut session = MouseReceiver::new(None);
+        session.look_again();
+        assert!(session.retry_at.is_none(), "no event, no look");
+
+        session.refill();
+        for look in 1..=LEAVE_LOOKS {
+            session.retry_at = None;
+            session.look_again();
+            assert!(session.retry_at.is_some(), "look {look} of {LEAVE_LOOKS}");
+        }
+        session.retry_at = None;
+        session.look_again();
+        assert!(session.retry_at.is_none(), "the looks are used up until the next event");
+
+        session.refill();
+        session.look_again();
+        assert!(session.retry_at.is_some(), "an event starts them over");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_keys_a_session_has_read_down_follow_press_and_release() {
+        let mut keys = KeysReadDown::default();
+        assert!(!keys.any());
+        keys.note(0x110, 1);
+        keys.note(0x113, 1);
+        keys.note(0x110, 2);
+        keys.note(0x110, 0);
+        assert!(keys.any(), "the side button is still down, autorepeat or not");
+        keys.note(0x113, 0);
+        assert!(!keys.any());
+        // A release whose press was never read changes nothing.
+        keys.note(0x111, 0);
+        assert!(!keys.any());
+    }
+
+    /// A release that still waits in the queue: the kernel already reports
+    /// the key as up, and asking it removes that release from the queue
+    /// (EVIOCGKEY drops the unread key events of the handle it is asked on).
+    /// The session has to read the release first, or a macro that runs while
+    /// its button is held never stops.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_session_that_has_read_a_press_stays_and_does_not_ask_the_kernel() {
+        let mouse = receiver_key(&format!("{MOUSE_PORT}/input2"), "").unwrap();
+        let keyboard = receiver_key(&format!("{KEYBOARD_PORT}/input1"), "");
+        let wrong = node("/dev/input/event4", keyboard.as_deref());
+        let (_publisher, published) = watch::channel(Some(mouse));
+        let mut session = MouseReceiver::new(Some(published));
+
+        let asked = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let kernel_held = {
+            let asked = asked.clone();
+            move || {
+                asked.store(true, std::sync::atomic::Ordering::SeqCst);
+                Ok(false)
+            }
+        };
+        assert!(!session.calls_away(&wrong, true, kernel_held).await, "a press without its release keeps it");
+        assert!(!asked.load(std::sync::atomic::Ordering::SeqCst), "the kernel is not asked meanwhile");
+        assert!(session.retry_at.is_some(), "it asks again once the release has been read");
+    }
+
+    /// A release clears the key the moment it is read, but it reaches the
+    /// virtual mouse with the rest of its frame: until then the button is
+    /// still down there, and the session must not end.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_release_that_waits_for_the_end_of_its_frame_keeps_the_session() {
+        use evdev::{EventType, InputEvent};
+        let mut keys = KeysReadDown::default();
+        let mut frame = Vec::new();
+        assert!(!session_unsettled(&keys, &frame));
+
+        keys.note(0x110, 1);
+        assert!(session_unsettled(&keys, &frame), "a press without its release");
+
+        keys.note(0x110, 0);
+        frame.push(InputEvent::new(EventType::KEY.0, 0x110, 0));
+        assert!(session_unsettled(&keys, &frame), "the release is read and not passed on yet");
+
+        frame.clear();
+        assert!(!session_unsettled(&keys, &frame), "the frame has ended");
+    }
+
+    #[tokio::test]
+    async fn a_receiver_change_wakes_the_session_and_a_gone_publisher_does_not_spin_it() {
+        let wait = Duration::from_millis(50);
+        let (publisher, published) = watch::channel(Some("usb-0000:00:14.0-9.1|".to_string()));
+        let mut session = MouseReceiver::new(Some(published));
+        assert_eq!(session.current().as_deref(), Some("usb-0000:00:14.0-9.1|"));
+        assert!(tokio::time::timeout(wait, session.changed()).await.is_err(), "nothing changed yet");
+
+        publisher.send(Some("usb-0000:00:14.0-4|".to_string())).unwrap();
+        assert!(tokio::time::timeout(wait, session.changed()).await.is_ok());
+        assert_eq!(session.current().as_deref(), Some("usb-0000:00:14.0-4|"));
+
+        drop(publisher);
+        assert!(
+            tokio::time::timeout(wait, session.changed()).await.is_err(),
+            "a closed channel must not wake the loop over and over"
+        );
+
+        // The generic mouse follows no receiver.
+        let mut generic = MouseReceiver::new(None);
+        assert_eq!(generic.current(), None);
+        assert!(tokio::time::timeout(wait, generic.changed()).await.is_err());
     }
 }
