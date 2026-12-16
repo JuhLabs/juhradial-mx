@@ -130,6 +130,27 @@ def test_autostart_health_and_repair(backend, tmp_path, monkeypatch):
     assert backend.autostartStatus()["ok"] is False          # points at a gone program
 
 
+def test_a_menu_restarted_from_settings_gets_the_sessions_qt_platform(backend, monkeypatch):
+    # Opened from the tray on KDE, Settings runs on the menu's platform. A menu
+    # restarted with that value would hand it to every program started from a
+    # slice as if it were the session's.
+    forced = {"QT_QPA_PLATFORM": "xcb;wayland", "HOME": "/home/u"}
+    assert bk.session_environment({**forced, "JUHRADIAL_SESSION_QT_PLATFORM": ""}) == {"HOME": "/home/u"}
+    assert bk.session_environment({**forced, "JUHRADIAL_SESSION_QT_PLATFORM": "wayland"}) == {
+        "QT_QPA_PLATFORM": "wayland", "HOME": "/home/u"}
+    # Started any other way, Settings has the session's environment already.
+    assert bk.session_environment(forced) == forced
+
+    calls = []
+    monkeypatch.setattr(bk.subprocess, "Popen", lambda *args, **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(bk.Backend, "_overlay_pid", staticmethod(lambda: 0))
+    monkeypatch.setenv("QT_QPA_PLATFORM", "xcb;wayland")
+    monkeypatch.setenv("JUHRADIAL_SESSION_QT_PLATFORM", "")
+    backend.restartOverlay()
+    assert "QT_QPA_PLATFORM" not in calls[-1]["env"]
+    assert "JUHRADIAL_SESSION_QT_PLATFORM" not in calls[-1]["env"]
+
+
 def test_update_version_compare(backend):
     assert bk.version_tuple("v0.4.6") > bk.version_tuple("0.4.5")
     assert bk.version_tuple("0.4.5-rc1") == (0, 4, 5)
