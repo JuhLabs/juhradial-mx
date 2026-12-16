@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# install.sh and a Rust toolchain that is already there (#233).
+# install.sh, the package lists and the Rust toolchain.
+#
+# A Rust toolchain that is already there (#233):
 # - The distro's Rust packages are asked for only when no cargo is on PATH: a
 #   packaged rustup conflicts with them (pacman and zypper stop, apt removes
 #   rustup to install them).
@@ -9,6 +11,10 @@
 # - The C compiler the build links with is asked for by name. On Fedora and
 #   openSUSE only the distro's Rust pulled it in, so a build with a cargo that
 #   was already there ended with "linker `cc` not found".
+#
+# A package the release does not have: Debian 13 ships no ydotool (only
+# trixie-backports does), and apt fails the whole transaction over one unknown
+# name. It is installed where the release has it, with a warning where not.
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,7 +30,7 @@ done
 eval "$(sed -n '/^DEBIAN_QML_PKGS="/,/^DEBIAN_QML_OPTIONAL_PKGS=/p' "$repo/install.sh")"
 eval "$(grep -m1 '^MIN_CARGO_MINOR=' "$repo/install.sh")"
 log_info() { :; }
-log_warning() { :; }
+log_warning() { echo "$*" >> "$tmp/warnings"; }
 log_error() { echo "ERROR $*"; }
 
 # A PATH of stubs and the few tools the functions and stubs use, so the cargo
@@ -39,7 +45,12 @@ cat > "$tmp/stubs/sudo" <<'EOF'
 #!/bin/sh
 echo "$*" >> "$CALLS"
 EOF
-printf '#!/bin/sh\nexit 1\n' > "$tmp/stubs/apt-cache"
+# apt-cache knows the packages named in APT_HAS and no others.
+cat > "$tmp/stubs/apt-cache" <<'EOF'
+#!/bin/sh
+case " $APT_HAS " in *" $2 "*) exit 0 ;; esac
+exit 1
+EOF
 # What rustup-init does, as far as the installer can tell: a new enough cargo
 # in ~/.cargo/bin and the env file that puts it on PATH.
 cat > "$tmp/stubs/curl" <<'EOF'
@@ -88,6 +99,7 @@ base="$tmp/stubs:$tmp/tools"
 # the installer runs it (set -e only).
 deps() {
     : > "$CALLS"
+    : > "$tmp/warnings"
     (
         set -e +u +o pipefail
         export PATH="$2"
@@ -115,6 +127,17 @@ arch pacman base-devel rust
 debian apt-get build-essential rustc cargo
 opensuse zypper gcc rust cargo
 EOF
+
+# ── A package the release does not have ──────────────────────────────
+out="$(APT_HAS="ydotool" deps debian "$base")"
+grep -qw ydotool <<< "$out" || fail "debian: the release has ydotool, and it was not installed: $out"
+[ ! -s "$tmp/warnings" ] || fail "debian: a warning although ydotool is available: $(cat "$tmp/warnings")"
+out="$(APT_HAS="" deps debian "$base")"
+if grep -qw ydotool <<< "$out"; then
+    fail "debian: apt was asked for ydotool, which this release does not have: $out"
+fi
+grep -q 'trixie-backports' "$tmp/warnings" || fail "debian: no word on where ydotool comes from: $(cat "$tmp/warnings")"
+grep -q '^apt-get install -y .*libhidapi-dev' <<< "$out" || fail "debian: the other packages were not installed: $out"
 
 # ── The toolchain ────────────────────────────────────────────────────
 # toolchain <PATH> runs ensure_rust_toolchain and prints the cargo the build
@@ -156,4 +179,4 @@ for path in "$base" "$tmp/cargo-old:$base"; do
         || fail "no rustup ($path): the build would not use the bootstrapped cargo: $out"
 done
 
-echo "PASS: install.sh leaves an existing Rust toolchain alone"
+echo "PASS: install.sh package lists and Rust toolchain"

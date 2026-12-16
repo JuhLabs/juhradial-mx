@@ -519,8 +519,17 @@ install_deps_debian() {
         python3-cryptography \
         libdbus-1-dev libsystemd-dev \
         libevdev-dev libhidapi-dev \
-        ydotool \
         git make build-essential
+
+    # ydotool injects keyboard shortcuts and thumb-wheel actions on Wayland.
+    # Debian 13 has it in trixie-backports only, and apt fails the whole
+    # transaction over one name it does not know, so it is asked for on its
+    # own and only where the release has it.
+    if apt-cache show ydotool &> /dev/null; then
+        sudo apt-get install -y ydotool
+    else
+        log_warning "ydotool is not in this release's package sources (Debian 13 has it in trixie-backports). Without it, keyboard-shortcut and thumb-wheel actions do not work on Wayland"
+    fi
 
     if apt-cache show libgtk4-layer-shell0 &> /dev/null; then
         sudo apt-get install -y libgtk4-layer-shell0
