@@ -178,6 +178,35 @@ pub fn get_cursor_position() -> CursorPosition {
     CursorPosition::new(bounds.width / 2, bounds.height / 2)
 }
 
+/// `get_cursor_position` for the input handlers, run on the blocking pool.
+///
+/// The query starts helper programs and opens a connection to the X server:
+/// under 10 ms on a quiet X11 session, but a reporter's journal has presses
+/// with a pointer stall of 120 to 180 ms right behind it. Run on a runtime
+/// worker, the query holds up everything that worker drives, and while the
+/// worker that was waiting for input is busy no other worker takes that wait
+/// over, so the forwarding of the grabbed mouse stops for as long as the
+/// query runs (issue #210; the device scans in evdev.rs had the same
+/// effect). The caller still waits for the answer, so a press and its
+/// release keep their order.
+pub async fn get_cursor_position_off_runtime() -> CursorPosition {
+    query_off_runtime(get_cursor_position).await
+}
+
+async fn query_off_runtime<F>(query: F) -> CursorPosition
+where
+    F: FnOnce() -> CursorPosition + Send + 'static,
+{
+    match tokio::task::spawn_blocking(query).await {
+        Ok(position) => position,
+        Err(error) => {
+            // A panic in the query, or a runtime that is shutting down.
+            tracing::error!(%error, "Cursor query task failed");
+            CursorPosition::new(0, 0)
+        }
+    }
+}
+
 /// Query cursor position via Hyprland (wlroots-based Wayland compositor)
 ///
 /// Uses Hyprland IPC socket for fast cursor position retrieval.
@@ -726,5 +755,48 @@ mod tests {
         let bounds = ScreenBounds::default();
         assert_eq!(bounds.width, 1920);
         assert_eq!(bounds.height, 1080);
+    }
+
+    // --- issue #210: the cursor query must not hold up a runtime worker ---
+
+    #[tokio::test]
+    async fn a_cursor_query_does_not_run_on_the_runtime() {
+        let runtime_thread = std::thread::current().id();
+        let (ran_on, report) = std::sync::mpsc::channel();
+        let position = query_off_runtime(move || {
+            ran_on.send(std::thread::current().id()).unwrap();
+            CursorPosition::new(7, 9)
+        })
+        .await;
+        assert_eq!((position.x, position.y), (7, 9));
+        assert_ne!(report.recv().unwrap(), runtime_thread);
+    }
+
+    /// What the pointer felt: a task that has something to do every few
+    /// milliseconds (the forwarding of the grabbed mouse) gets its turns
+    /// while a slow query is under way. Counted, not timed: on this
+    /// one-thread runtime a query that blocks it leaves the task no turn at
+    /// all, and a slow machine only makes the count smaller.
+    #[tokio::test]
+    async fn a_slow_cursor_query_does_not_hold_up_other_tasks() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        use std::sync::Arc;
+        use std::time::Duration;
+        let turns = Arc::new(AtomicU32::new(0));
+        let counted = turns.clone();
+        let ticker = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                counted.fetch_add(1, Ordering::Relaxed);
+            }
+        });
+        query_off_runtime(|| {
+            std::thread::sleep(Duration::from_millis(300));
+            CursorPosition::new(0, 0)
+        })
+        .await;
+        let during = turns.load(Ordering::Relaxed);
+        ticker.abort();
+        assert!(during > 0, "another task had no turn while the query ran");
     }
 }

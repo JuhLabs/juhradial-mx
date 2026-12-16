@@ -1573,7 +1573,7 @@ impl EvdevHandler {
                         crate::compositor::trigger_kwin_cursor_script(
                             scripting.as_ref(),
                             move || async move {
-                                let pos = crate::cursor::get_cursor_position();
+                                let pos = crate::cursor::get_cursor_position_off_runtime().await;
                                 tracing::warn!(
                                     x = pos.x,
                                     y = pos.y,
@@ -1586,7 +1586,11 @@ impl EvdevHandler {
                         )
                         .await;
                     } else {
-                        let pos = crate::cursor::get_cursor_position();
+                        // Off the runtime's workers (issue #210). This loop
+                        // still waits for the answer, to keep the press ahead
+                        // of its release: the pointer of this mouse pauses
+                        // for the length of the query, nothing else does.
+                        let pos = crate::cursor::get_cursor_position_off_runtime().await;
                         tracing::info!(
                             x = pos.x,
                             y = pos.y,

@@ -1033,7 +1033,7 @@ impl HidrawHandler {
                     crate::compositor::trigger_kwin_cursor_script(
                         scripting.as_ref(),
                         move || async move {
-                            let (x, y) = Self::get_cursor_position();
+                            let (x, y) = Self::get_cursor_position().await;
                             tracing::warn!(
                                 x,
                                 y,
@@ -1046,7 +1046,14 @@ impl HidrawHandler {
                     // If KWin script succeeded, it calls ShowMenuAtCursor via D-Bus
                 }
                 crate::compositor::CursorBackend::Fallback => {
-                    let (x, y) = Self::get_cursor_position();
+                    // The listener can be restarted while this waits (an
+                    // input hotplug, a stale-listener check): the press is
+                    // then dropped with nothing sent, and the menu does not
+                    // open. Sending it from a detached task instead could
+                    // deliver the press and lose the release with the
+                    // restart, which leaves the menu open. The KWin branch
+                    // above has waited the same way since it exists.
+                    let (x, y) = Self::get_cursor_position().await;
                     tracing::info!(x, y, kwin_owned, "Gesture button PRESSED - cursor query");
                     let _ = self.event_tx.send(GestureEvent::Pressed { x, y }).await;
                 }
@@ -1069,9 +1076,10 @@ impl HidrawHandler {
         }
     }
 
-    /// Get current cursor position (fallback method)
-    fn get_cursor_position() -> (i32, i32) {
-        let pos = crate::cursor::get_cursor_position();
+    /// Get current cursor position (fallback method), off the runtime's
+    /// workers: see `cursor::get_cursor_position_off_runtime`.
+    async fn get_cursor_position() -> (i32, i32) {
+        let pos = crate::cursor::get_cursor_position_off_runtime().await;
         (pos.x, pos.y)
     }
 
