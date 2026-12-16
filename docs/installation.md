@@ -217,6 +217,11 @@ Debian and Ubuntu package every QML module on its own. With one of them
 missing, `juhradial-settings` names it in the terminal and the page that needs
 it shows the command to install it.
 
+Debian 13 has `ydotool` in `trixie-backports` only. Leave it out of the list
+there, or enable backports first: the installer does the same and says so.
+Without `ydotool`, keyboard-shortcut and thumb-wheel actions do not work on
+Wayland.
+
 !!! note
     On Ubuntu 24.04 the distro Rust (1.75) is too old for the committed lockfile. Bootstrap rustup as shown in [The rustup bootstrap](#the-rustup-bootstrap) before building.
 
