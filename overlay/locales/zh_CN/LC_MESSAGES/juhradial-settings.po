@@ -2528,6 +2528,10 @@ msgstr "隐藏环，仅显示操作图标"
 msgid "High"
 msgstr "高"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "值越高，对轻触越不敏感"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "历史"
@@ -2611,6 +2615,17 @@ msgid ""
 "How hard you press the panel to click it. Logitech's default sits between "
 "Medium and Hard"
 msgstr "点击面板所需的按压力度。罗技默认值介于“中”和“重”之间"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr "环背景的不透明程度。图标和标签保持不透明"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"环背景的不透明程度。图标和标签保持不透明。开启“%1”后，透出的内容会被模糊"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -4836,6 +4851,11 @@ msgstr "环形配色已更改"
 msgid "Ring hidden"
 msgstr "操作环已隐藏"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "环的不透明度"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "操作环已显示"
@@ -6247,6 +6267,10 @@ msgstr "适用于 Blender 默认键位映射的变换、编辑模式、添加、
 #: settings-qt/assets/keypad/profiles.json
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr "适用于任何 MPRIS 媒体播放器的播放控制、跳转和音量。"
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "每步转动量"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

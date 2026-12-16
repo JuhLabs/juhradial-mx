@@ -54,7 +54,7 @@ msgstr ""
 msgid "%1 skin, %2 ring colours, %3 icons"
 msgstr ""
 
-#: settings-qt/qml/components/DpiControl.qml:89
+#: settings-qt/qml/components/DpiControl.qml:91
 msgid "%1 to %2"
 msgstr ""
 
@@ -70,7 +70,7 @@ msgstr ""
 msgid "%1: %2"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:828
+#: settings-qt/qml/pages/SettingsPage.qml:840
 msgid "%1: %2 to %3"
 msgstr ""
 
@@ -86,13 +86,13 @@ msgstr ""
 msgid "%1× in a row"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:624
+#: settings-qt/qml/pages/SettingsPage.qml:636
 msgid "%n action"
 msgid_plural "%n actions"
 msgstr[0] ""
 msgstr[1] ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:191
+#: settings-qt/qml/pages/ScrollPage.qml:195
 msgid "%n app profile set their own DPI while that app is in front."
 msgid_plural "%n app profiles set their own DPI while that app is in front."
 msgstr[0] ""
@@ -114,7 +114,7 @@ msgstr[1] ""
 msgid "%n found"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:786
+#: settings-qt/qml/pages/SettingsPage.qml:798
 msgid "%n icon"
 msgid_plural "%n icons"
 msgstr[0] ""
@@ -126,13 +126,13 @@ msgid_plural "%n key events so far"
 msgstr[0] ""
 msgstr[1] ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:785
+#: settings-qt/qml/pages/SettingsPage.qml:797
 msgid "%n macro file"
 msgid_plural "%n macro files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:719
+#: settings-qt/qml/pages/DevicesPage.qml:720
 msgid "%n setting differ from your global ones"
 msgid_plural "%n settings differ from your global ones"
 msgstr[0] ""
@@ -144,13 +144,13 @@ msgid_plural "%n steps"
 msgstr[0] ""
 msgstr[1] ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:787
+#: settings-qt/qml/pages/SettingsPage.qml:799
 msgid "%n theme"
 msgid_plural "%n themes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: settings-qt/qml/components/DpiControl.qml:176
+#: settings-qt/qml/components/DpiControl.qml:178
 msgid "+ Save %1 as a stop"
 msgstr ""
 
@@ -162,11 +162,11 @@ msgstr ""
 msgid ", this computer"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3625
+#: settings-qt/bridge/backend.py:3636
 msgid "1 hour"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3624
+#: settings-qt/bridge/backend.py:3635
 msgid "1 minute"
 msgstr ""
 
@@ -174,11 +174,11 @@ msgstr ""
 msgid "1. Pair the mouse with each computer on its own Easy-Switch channel, then set both channels above."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3625
+#: settings-qt/bridge/backend.py:3636
 msgid "10 minutes"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3623
+#: settings-qt/bridge/backend.py:3634
 msgid "10 seconds"
 msgstr ""
 
@@ -186,11 +186,11 @@ msgstr ""
 msgid "1st Unread"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3626
+#: settings-qt/bridge/backend.py:3637
 msgid "2 hours"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3624
+#: settings-qt/bridge/backend.py:3635
 msgid "2 minutes"
 msgstr ""
 
@@ -202,11 +202,11 @@ msgstr ""
 msgid "3. Install and open JuhFlow on the Mac. It finds this computer by itself."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3625
+#: settings-qt/bridge/backend.py:3636
 msgid "30 minutes"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3623
+#: settings-qt/bridge/backend.py:3634
 msgid "30 seconds"
 msgstr ""
 
@@ -214,11 +214,11 @@ msgstr ""
 msgid "4. Approve the Mac under Computers when it asks. Nothing is shared before that."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3624
+#: settings-qt/bridge/backend.py:3635
 msgid "5 minutes"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3623
+#: settings-qt/bridge/backend.py:3634
 msgid "5 seconds"
 msgstr ""
 
@@ -262,7 +262,7 @@ msgstr ""
 msgid "A link starts with https://"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:57
+#: settings-qt/qml/components/CustomActionEditor.qml:58
 msgid "A link starts with https://, http:// or mailto:"
 msgstr ""
 
@@ -286,7 +286,7 @@ msgstr ""
 msgid "A macro is running. Esc stops it."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4659
+#: settings-qt/bridge/backend.py:4689
 msgid "A number of times"
 msgstr ""
 
@@ -302,7 +302,7 @@ msgstr ""
 msgid "A picture fills the whole key, label included; an animated GIF plays on the key. Art keeps your label on the key; a glyph or app icon sits above it. Long labels are shortened."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:612
+#: settings-qt/qml/pages/SettingsPage.qml:624
 msgid "A plugin is a folder with a plugin.json that adds actions: a command, a D-Bus call or a script. They show up in the slice picker without a restart."
 msgstr ""
 
@@ -318,11 +318,11 @@ msgstr ""
 msgid "A tap, then a longer one"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:648 settings-qt/bridge/backend.py:821
+#: settings-qt/qml/pages/SettingsPage.qml:660 settings-qt/bridge/backend.py:822
 msgid "About"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:647 settings-qt/bridge/backend.py:768 settings-qt/bridge/backend.py:769
+#: settings-qt/qml/pages/DevicesPage.qml:648 settings-qt/bridge/backend.py:769 settings-qt/bridge/backend.py:770
 msgid "About this mouse"
 msgstr ""
 
@@ -330,11 +330,11 @@ msgstr ""
 msgid "Above"
 msgstr ""
 
-#: settings-qt/qml/components/KeypadKeyEditor.qml:66 settings-qt/qml/pages/ScrollPage.qml:466 settings-qt/bridge/backend.py:725
+#: settings-qt/qml/components/KeypadKeyEditor.qml:66 settings-qt/qml/pages/ScrollPage.qml:470 settings-qt/bridge/backend.py:725
 msgid "Action"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:420 settings-qt/bridge/backend.py:733
+#: settings-qt/bridge/backend.py:420 settings-qt/bridge/backend.py:734
 msgid "Action runs"
 msgstr ""
 
@@ -386,7 +386,7 @@ msgstr ""
 msgid "Add apps on the App profiles tab to give them their own buttons."
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:354 settings-qt/bridge/backend.py:755
+#: settings-qt/qml/pages/AppsPage.qml:354 settings-qt/bridge/backend.py:756
 msgid "Add by window class"
 msgstr ""
 
@@ -414,7 +414,7 @@ msgstr ""
 msgid "Added"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3882
+#: settings-qt/bridge/backend.py:3893
 msgid "Added profile: {app}"
 msgstr ""
 
@@ -426,15 +426,15 @@ msgstr ""
 msgid "Adjust markers"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:784 settings-qt/qml/pages/HapticsPage.qml:271 settings-qt/bridge/backend.py:744 settings-qt/bridge/backend.py:745 settings-qt/bridge/backend.py:746 settings-qt/bridge/backend.py:747 settings-qt/bridge/backend.py:770 settings-qt/bridge/backend.py:771
+#: settings-qt/qml/pages/DevicesPage.qml:785 settings-qt/qml/pages/HapticsPage.qml:271 settings-qt/bridge/backend.py:745 settings-qt/bridge/backend.py:746 settings-qt/bridge/backend.py:747 settings-qt/bridge/backend.py:748 settings-qt/bridge/backend.py:771 settings-qt/bridge/backend.py:772
 msgid "Advanced"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:256
+#: settings-qt/qml/pages/SettingsPage.qml:268
 msgid "After a quick tap the menu stays open; a click anywhere outside the ring closes it"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:483
+#: settings-qt/qml/pages/DevicesPage.qml:484
 msgid "After your hands leave the keys"
 msgstr ""
 
@@ -450,15 +450,15 @@ msgstr ""
 msgid "Align"
 msgstr ""
 
-#: settings-qt/qml/pages/KeypadPage.qml:356 settings-qt/bridge/backend.py:2230 settings-qt/bridge/backend.py:5411
+#: settings-qt/qml/pages/KeypadPage.qml:356 settings-qt/bridge/backend.py:2236 settings-qt/bridge/backend.py:5441
 msgid "All apps"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:734
+#: settings-qt/qml/pages/SettingsPage.qml:746
 msgid "All files (*)"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5279
+#: settings-qt/bridge/backend.py:5309
 msgid "Already matches your desktop"
 msgstr ""
 
@@ -486,7 +486,7 @@ msgstr ""
 msgid "Answer"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:107 settings-qt/qml/pages/SettingsPage.qml:657
+#: settings-qt/qml/components/CustomActionEditor.qml:108 settings-qt/qml/pages/SettingsPage.qml:669
 msgid "App"
 msgstr ""
 
@@ -494,11 +494,11 @@ msgstr ""
 msgid "App icon"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:61 settings-qt/qml/pages/AppsPage.qml:340 settings-qt/qml/pages/KeypadPage.qml:408 settings-qt/qml/pages/ScrollPage.qml:192 settings-qt/bridge/backend.py:685 settings-qt/bridge/backend.py:754 settings-qt/bridge/backend.py:755 settings-qt/bridge/backend.py:756 settings-qt/bridge/backend.py:815
+#: settings-qt/qml/Main.qml:63 settings-qt/qml/pages/AppsPage.qml:340 settings-qt/qml/pages/KeypadPage.qml:408 settings-qt/qml/pages/ScrollPage.qml:196 settings-qt/bridge/backend.py:685 settings-qt/bridge/backend.py:755 settings-qt/bridge/backend.py:756 settings-qt/bridge/backend.py:757 settings-qt/bridge/backend.py:816
 msgid "App profiles"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:429 settings-qt/bridge/backend.py:741
+#: settings-qt/bridge/backend.py:429 settings-qt/bridge/backend.py:742
 msgid "App switch"
 msgstr ""
 
@@ -506,19 +506,19 @@ msgstr ""
 msgid "App: %1"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5291
+#: settings-qt/bridge/backend.py:5321
 msgid "Applied desktop defaults to {count} actions"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:839
+#: settings-qt/qml/pages/SettingsPage.qml:851
 msgid "Apply"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:814
+#: settings-qt/bridge/backend.py:815
 msgid "Apply desktop defaults"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:411
+#: settings-qt/qml/pages/SettingsPage.qml:423
 msgid "Apply desktop defaults…"
 msgstr ""
 
@@ -530,7 +530,7 @@ msgstr ""
 msgid "Approved, not connected right now"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1892
+#: settings-qt/bridge/backend.py:1898
 msgid "Apps and daily essentials"
 msgstr ""
 
@@ -546,7 +546,7 @@ msgstr ""
 msgid "Art"
 msgstr ""
 
-#: settings-qt/qml/components/KeypadArtPicker.qml:67
+#: settings-qt/qml/components/KeypadArtPicker.qml:68
 msgid "Art style"
 msgstr ""
 
@@ -562,11 +562,11 @@ msgstr ""
 msgid "As recorded"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:468
+#: settings-qt/qml/pages/SettingsPage.qml:480
 msgid "Asks GitHub once a day; nothing about you is sent."
 msgstr ""
 
-#: settings-qt/qml/pages/DashboardPage.qml:62 settings-qt/qml/pages/DevicesPage.qml:411
+#: settings-qt/qml/pages/DashboardPage.qml:62 settings-qt/qml/pages/DevicesPage.qml:412
 msgid "Asleep"
 msgstr ""
 
@@ -574,7 +574,7 @@ msgstr ""
 msgid "Asleep. Move it to wake it"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:358
+#: settings-qt/qml/pages/DevicesPage.qml:359
 msgid "Asleep. Press any key to wake it"
 msgstr ""
 
@@ -582,11 +582,11 @@ msgstr ""
 msgid "Assess"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:188 settings-qt/qml/pages/DevicesPage.qml:458 settings-qt/bridge/backend.py:5934
+#: settings-qt/qml/components/CustomActionEditor.qml:189 settings-qt/qml/pages/DevicesPage.qml:459 settings-qt/bridge/backend.py:5964
 msgid "Automatic"
 msgstr ""
 
-#: settings-qt/qml/pages/ButtonsPage.qml:796 settings-qt/qml/pages/ButtonsPage.qml:802 settings-qt/qml/pages/SettingsPage.qml:93 settings-qt/bridge/backend.py:802
+#: settings-qt/qml/pages/ButtonsPage.qml:796 settings-qt/qml/pages/ButtonsPage.qml:802 settings-qt/qml/pages/SettingsPage.qml:93 settings-qt/bridge/backend.py:803
 msgid "Automatic size"
 msgstr ""
 
@@ -598,19 +598,19 @@ msgstr ""
 msgid "Automatic: fits each screen"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:454
+#: settings-qt/qml/pages/DevicesPage.qml:455
 msgid "Automatic: the light sensor sets the brightness"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5061 settings-qt/bridge/backend.py:6137
+#: settings-qt/bridge/backend.py:5091 settings-qt/bridge/backend.py:6167
 msgid "Autostart: {error}"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:359
+#: settings-qt/qml/pages/DevicesPage.qml:360
 msgid "Awake"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:207 settings-qt/qml/pages/ButtonsPage.qml:77 settings-qt/qml/pages/ButtonsPage.qml:94 settings-qt/qml/pages/ButtonsPage.qml:101 settings-qt/bridge/backend.py:136 settings-qt/bridge/backend.py:704 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
+#: settings-qt/qml/components/CustomActionEditor.qml:208 settings-qt/qml/pages/ButtonsPage.qml:77 settings-qt/qml/pages/ButtonsPage.qml:94 settings-qt/qml/pages/ButtonsPage.qml:101 settings-qt/bridge/backend.py:136 settings-qt/bridge/backend.py:704 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
 msgid "Back"
 msgstr ""
 
@@ -618,7 +618,7 @@ msgstr ""
 msgid "Back 10s"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3494 settings-qt/bridge/backend.py:4666
+#: settings-qt/bridge/backend.py:3505 settings-qt/bridge/backend.py:4696
 msgid "Back button"
 msgstr ""
 
@@ -626,31 +626,31 @@ msgstr ""
 msgid "Back to the default"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:546
+#: settings-qt/qml/pages/SettingsPage.qml:558
 msgid "Background service"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:450 settings-qt/qml/pages/DevicesPage.qml:457 settings-qt/bridge/backend.py:765
+#: settings-qt/qml/pages/DevicesPage.qml:451 settings-qt/qml/pages/DevicesPage.qml:458 settings-qt/bridge/backend.py:766
 msgid "Backlight"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:474
+#: settings-qt/qml/pages/DevicesPage.qml:475
 msgid "Backlight brightness"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:486
+#: settings-qt/qml/pages/DevicesPage.qml:487
 msgid "Backlight stays on for"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:499
+#: settings-qt/qml/pages/DevicesPage.qml:500
 msgid "Backlight stays on while charging for"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:503 settings-qt/bridge/backend.py:818 settings-qt/bridge/backend.py:819 settings-qt/assets/keypad/art/art.json
+#: settings-qt/qml/pages/SettingsPage.qml:515 settings-qt/bridge/backend.py:819 settings-qt/bridge/backend.py:820 settings-qt/assets/keypad/art/art.json
 msgid "Backup"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5175
+#: settings-qt/bridge/backend.py:5205
 msgid "Backup saved as {name}"
 msgstr ""
 
@@ -666,27 +666,27 @@ msgstr ""
 msgid "Battery"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:279
+#: settings-qt/qml/pages/DevicesPage.qml:280
 msgid "Battery %1%"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:561
+#: settings-qt/qml/pages/DevicesPage.qml:562
 msgid "Battery alert for the keyboard"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:550
+#: settings-qt/qml/pages/DevicesPage.qml:551
 msgid "Battery alert for the mouse"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:529 settings-qt/bridge/backend.py:767
+#: settings-qt/qml/pages/DevicesPage.qml:530 settings-qt/bridge/backend.py:768
 msgid "Battery alerts"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:439
+#: settings-qt/qml/pages/DevicesPage.qml:440
 msgid "Battery, backlight and moving with the mouse between computers"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:392 settings-qt/bridge/backend.py:787 settings-qt/bridge/backend.py:788 settings-qt/bridge/backend.py:789 settings-qt/bridge/backend.py:790 settings-qt/bridge/backend.py:791 settings-qt/bridge/backend.py:792
+#: settings-qt/qml/pages/FlowPage.qml:392 settings-qt/bridge/backend.py:788 settings-qt/bridge/backend.py:789 settings-qt/bridge/backend.py:790 settings-qt/bridge/backend.py:791 settings-qt/bridge/backend.py:792 settings-qt/bridge/backend.py:793
 msgid "Behaviour"
 msgstr ""
 
@@ -694,7 +694,7 @@ msgstr ""
 msgid "Below"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:392 settings-qt/qml/pages/DevicesPage.qml:434
+#: settings-qt/qml/pages/DevicesPage.qml:393 settings-qt/qml/pages/DevicesPage.qml:435
 msgid "Beta"
 msgstr ""
 
@@ -718,7 +718,7 @@ msgstr ""
 msgid "Bind the macro to a button first."
 msgstr ""
 
-#: settings-qt/qml/pages/MacrosPage.qml:430 settings-qt/bridge/backend.py:751
+#: settings-qt/qml/pages/MacrosPage.qml:430 settings-qt/bridge/backend.py:752
 msgid "Bind to a button"
 msgstr ""
 
@@ -762,7 +762,7 @@ msgstr ""
 msgid "Brain"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:466
+#: settings-qt/qml/pages/DevicesPage.qml:467
 msgid "Brightness"
 msgstr ""
 
@@ -794,7 +794,7 @@ msgstr ""
 msgid "Button mapping"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:57 settings-qt/qml/pages/AppsPage.qml:292 settings-qt/qml/pages/AppsPage.qml:295 settings-qt/qml/pages/DevicesPage.qml:335 settings-qt/bridge/backend.py:684
+#: settings-qt/qml/Main.qml:59 settings-qt/qml/pages/AppsPage.qml:292 settings-qt/qml/pages/AppsPage.qml:295 settings-qt/qml/pages/DevicesPage.qml:336 settings-qt/bridge/backend.py:684
 msgid "Buttons"
 msgstr ""
 
@@ -810,11 +810,11 @@ msgstr ""
 msgid "Buttons this mouse reports that have no marker above. Assign an action to divert one; Disabled leaves it native."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:859
+#: settings-qt/qml/pages/SettingsPage.qml:871
 msgid "Buttons, ring slices, pointer and scroll, haptics, gaming, Flow and these settings go back to their defaults. Your macros and app profiles stay. A copy is kept so you can undo."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:702
+#: settings-qt/qml/pages/SettingsPage.qml:714
 msgid "By JuhLabs, with code from @gcarmin, @frizikk and @iceteaSA, and fixes shaped by everyone who reported an issue."
 msgstr ""
 
@@ -830,11 +830,11 @@ msgstr ""
 msgid "Camera"
 msgstr ""
 
-#: settings-qt/qml/components/+nodialogs/FilePicker.qml:71 settings-qt/qml/components/CustomActionEditor.qml:255 settings-qt/qml/components/MacroBindDialog.qml:158 settings-qt/qml/pages/DevicesPage.qml:763 settings-qt/qml/pages/DevicesPage.qml:817 settings-qt/qml/pages/EasySwitchPage.qml:159 settings-qt/qml/pages/SettingsPage.qml:795 settings-qt/qml/pages/SettingsPage.qml:837 settings-qt/qml/pages/SettingsPage.qml:866
+#: settings-qt/qml/components/+nodialogs/FilePicker.qml:71 settings-qt/qml/components/CustomActionEditor.qml:256 settings-qt/qml/components/MacroBindDialog.qml:158 settings-qt/qml/pages/DevicesPage.qml:764 settings-qt/qml/pages/DevicesPage.qml:818 settings-qt/qml/pages/EasySwitchPage.qml:159 settings-qt/qml/pages/SettingsPage.qml:807 settings-qt/qml/pages/SettingsPage.qml:849 settings-qt/qml/pages/SettingsPage.qml:878
 msgid "Cancel"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:767
+#: settings-qt/qml/pages/SettingsPage.qml:779
 msgid "Cannot import this file"
 msgstr ""
 
@@ -854,7 +854,7 @@ msgstr ""
 msgid "Catppuccin Mocha"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:116 settings-qt/bridge/backend.py:804
+#: settings-qt/qml/pages/SettingsPage.qml:116 settings-qt/bridge/backend.py:805
 msgid "Center zone"
 msgstr ""
 
@@ -862,7 +862,7 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:115
+#: settings-qt/qml/Main.qml:117
 msgid "Change sliders and choices"
 msgstr ""
 
@@ -870,7 +870,7 @@ msgstr ""
 msgid "Change what a button does (click a row below)"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:684
+#: settings-qt/qml/pages/SettingsPage.qml:696
 msgid "Changelog"
 msgstr ""
 
@@ -906,19 +906,19 @@ msgstr ""
 msgid "Chats, search, model and thinking, plus the Code tab's panes, for the Claude desktop app."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:199 settings-qt/qml/pages/DevicesPage.qml:402 settings-qt/qml/pages/DevicesPage.qml:585 settings-qt/qml/pages/FlowPage.qml:252 settings-qt/qml/pages/FlowPage.qml:252 settings-qt/qml/pages/SettingsPage.qml:540
+#: settings-qt/qml/pages/DevicesPage.qml:200 settings-qt/qml/pages/DevicesPage.qml:403 settings-qt/qml/pages/DevicesPage.qml:586 settings-qt/qml/pages/FlowPage.qml:252 settings-qt/qml/pages/FlowPage.qml:252 settings-qt/qml/pages/SettingsPage.qml:552
 msgid "Check again"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:467 settings-qt/bridge/backend.py:810
+#: settings-qt/qml/pages/SettingsPage.qml:479 settings-qt/bridge/backend.py:811
 msgid "Check for updates"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:480
+#: settings-qt/qml/pages/SettingsPage.qml:492
 msgid "Check now"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1757
+#: settings-qt/bridge/backend.py:1763
 msgid "Check the custom action before saving this key"
 msgstr ""
 
@@ -926,11 +926,11 @@ msgstr ""
 msgid "Check the firewall"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:558
+#: settings-qt/qml/pages/DevicesPage.qml:559
 msgid "Checked each time the keyboard wakes up"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:355 settings-qt/bridge/backend.py:5779
+#: settings-qt/qml/pages/DevicesPage.qml:356 settings-qt/bridge/backend.py:5809
 msgid "Checking…"
 msgstr ""
 
@@ -938,11 +938,11 @@ msgstr ""
 msgid "Choose a glyph"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:222
+#: settings-qt/qml/components/CustomActionEditor.qml:223
 msgid "Choose a macro"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:203
+#: settings-qt/qml/components/CustomActionEditor.qml:204
 msgid "Choose a page"
 msgstr ""
 
@@ -950,7 +950,7 @@ msgstr ""
 msgid "Choose a picture for this key"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:235
+#: settings-qt/qml/components/CustomActionEditor.qml:236
 msgid "Choose a plugin action"
 msgstr ""
 
@@ -970,11 +970,11 @@ msgstr ""
 msgid "Choose an app"
 msgstr ""
 
-#: settings-qt/qml/components/KeypadArtPicker.qml:57
+#: settings-qt/qml/components/KeypadArtPicker.qml:58
 msgid "Choose key art"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:151
+#: settings-qt/qml/components/CustomActionEditor.qml:152
 msgid "Choose…"
 msgstr ""
 
@@ -1026,7 +1026,7 @@ msgstr ""
 msgid "Click a marker to reassign a button, or press it on the mouse to find it"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:255 settings-qt/bridge/backend.py:809
+#: settings-qt/qml/pages/SettingsPage.qml:267 settings-qt/bridge/backend.py:810
 msgid "Click outside to close"
 msgstr ""
 
@@ -1062,7 +1062,7 @@ msgstr ""
 msgid "Close Window"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:116
+#: settings-qt/qml/Main.qml:118
 msgid "Close the window"
 msgstr ""
 
@@ -1094,11 +1094,11 @@ msgstr ""
 msgid "Colour"
 msgstr ""
 
-#: settings-qt/qml/pages/ThemesPage.qml:118 settings-qt/bridge/backend.py:794 settings-qt/bridge/backend.py:794 settings-qt/bridge/backend.py:795
+#: settings-qt/qml/pages/ThemesPage.qml:118 settings-qt/bridge/backend.py:795 settings-qt/bridge/backend.py:795 settings-qt/bridge/backend.py:796
 msgid "Colour theme"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:108 settings-qt/qml/components/CustomActionEditor.qml:161 settings-qt/qml/components/PageError.qml:64 settings-qt/qml/components/SliceEditor.qml:139 settings-qt/qml/pages/FlowPage.qml:536
+#: settings-qt/qml/components/CustomActionEditor.qml:109 settings-qt/qml/components/CustomActionEditor.qml:162 settings-qt/qml/components/PageError.qml:64 settings-qt/qml/components/SliceEditor.qml:139 settings-qt/qml/pages/FlowPage.qml:536
 msgid "Command"
 msgstr ""
 
@@ -1138,15 +1138,15 @@ msgstr ""
 msgid "Computer %1"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:315
+#: settings-qt/qml/pages/DevicesPage.qml:316
 msgid "Computer %1 of %2"
 msgstr ""
 
-#: settings-qt/qml/pages/EasySwitchPage.qml:66 settings-qt/qml/pages/FlowPage.qml:247 settings-qt/bridge/backend.py:758 settings-qt/bridge/backend.py:759 settings-qt/bridge/backend.py:760 settings-qt/bridge/backend.py:761 settings-qt/bridge/backend.py:783
+#: settings-qt/qml/pages/EasySwitchPage.qml:66 settings-qt/qml/pages/FlowPage.qml:247 settings-qt/bridge/backend.py:759 settings-qt/bridge/backend.py:760 settings-qt/bridge/backend.py:761 settings-qt/bridge/backend.py:762 settings-qt/bridge/backend.py:784
 msgid "Computers"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1559
+#: settings-qt/bridge/backend.py:1565
 msgid "Config was corrupt; using defaults (backup: config.json.bad)"
 msgstr ""
 
@@ -1158,7 +1158,7 @@ msgstr ""
 msgid "Connected"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:240 settings-qt/bridge/backend.py:763
+#: settings-qt/qml/pages/DevicesPage.qml:241 settings-qt/bridge/backend.py:764
 msgid "Connected devices"
 msgstr ""
 
@@ -1174,7 +1174,7 @@ msgstr ""
 msgid "Connected%1"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:656
+#: settings-qt/qml/pages/DevicesPage.qml:657
 msgid "Connection"
 msgstr ""
 
@@ -1194,11 +1194,11 @@ msgstr ""
 msgid "Control panel"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4826
+#: settings-qt/bridge/backend.py:4856
 msgid "Copied"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3968
+#: settings-qt/bridge/backend.py:3979
 msgid "Copied to {app}"
 msgstr ""
 
@@ -1222,11 +1222,11 @@ msgstr ""
 msgid "Copy details"
 msgstr ""
 
-#: settings-qt/qml/pages/DashboardPage.qml:345 settings-qt/qml/pages/DevicesPage.qml:650
+#: settings-qt/qml/pages/DashboardPage.qml:345 settings-qt/qml/pages/DevicesPage.qml:651
 msgid "Copy diagnostics"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:570
+#: settings-qt/qml/pages/SettingsPage.qml:582
 msgid "Copy system info"
 msgstr ""
 
@@ -1238,7 +1238,7 @@ msgstr ""
 msgid "Copy the profile to"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:663 settings-qt/qml/pages/DevicesPage.qml:664
+#: settings-qt/qml/pages/DevicesPage.qml:664 settings-qt/qml/pages/DevicesPage.qml:665
 msgid "Copy the unit ID"
 msgstr ""
 
@@ -1246,35 +1246,35 @@ msgstr ""
 msgid "Copy to another app"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4741
+#: settings-qt/bridge/backend.py:4771
 msgid "Could not back up the settings, nothing was reset: {error}"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1807
+#: settings-qt/bridge/backend.py:1813
 msgid "Could not copy the picture: {error}"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2084 settings-qt/bridge/backend.py:2087
+#: settings-qt/bridge/backend.py:2090 settings-qt/bridge/backend.py:2093
 msgid "Could not import the pack: {error}"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5667
+#: settings-qt/bridge/backend.py:5697
 msgid "Could not open the plugins folder: {error}"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5781
+#: settings-qt/bridge/backend.py:5811
 msgid "Could not reach GitHub. Trying again tomorrow."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6086
+#: settings-qt/bridge/backend.py:6116
 msgid "Could not restart the service: {error}"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5743
+#: settings-qt/bridge/backend.py:5773
 msgid "Could not restart: {error}"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1888
+#: settings-qt/bridge/backend.py:1894
 msgid "Could not restore the keypad page"
 msgstr ""
 
@@ -1282,31 +1282,31 @@ msgstr ""
 msgid "Could not save a keypad plate"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1694
+#: settings-qt/bridge/backend.py:1700
 msgid "Could not save keypad: {error}"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2313
+#: settings-qt/bridge/backend.py:2319
 msgid "Could not save the pack: {error}"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6104
+#: settings-qt/bridge/backend.py:6134
 msgid "Could not start the radial menu: {error}"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1646
+#: settings-qt/bridge/backend.py:1652
 msgid "Could not switch the keypad page"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2680
+#: settings-qt/bridge/backend.py:2686
 msgid "Could not try the profile. Is the JuhRadial service running?"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6075
+#: settings-qt/bridge/backend.py:6105
 msgid "Could not write the log: {error}"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:50
+#: settings-qt/qml/Main.qml:52
 msgid "Create profile"
 msgstr ""
 
@@ -1330,15 +1330,15 @@ msgstr ""
 msgid "Ctrl + Shift + V, understood by most apps"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:189
+#: settings-qt/qml/components/CustomActionEditor.qml:190
 msgid "Ctrl+Shift+V"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:188
+#: settings-qt/qml/components/CustomActionEditor.qml:189
 msgid "Ctrl+V"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:281
+#: settings-qt/qml/pages/SettingsPage.qml:293
 msgid "Currently %1"
 msgstr ""
 
@@ -1350,7 +1350,7 @@ msgstr ""
 msgid "Custom Action…"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:93 settings-qt/qml/pages/DashboardPage.qml:46 settings-qt/bridge/backend.py:706
+#: settings-qt/qml/components/CustomActionEditor.qml:94 settings-qt/qml/pages/DashboardPage.qml:46 settings-qt/bridge/backend.py:706
 msgid "Custom action"
 msgstr ""
 
@@ -1374,7 +1374,7 @@ msgstr ""
 msgid "Cycle DPI Presets"
 msgstr ""
 
-#: settings-qt/qml/components/DpiControl.qml:17 settings-qt/qml/components/DpiControl.qml:106 settings-qt/qml/pages/DashboardPage.qml:72 settings-qt/qml/pages/DashboardPage.qml:407 settings-qt/qml/pages/DevicesPage.qml:695
+#: settings-qt/qml/components/DpiControl.qml:17 settings-qt/qml/components/DpiControl.qml:108 settings-qt/qml/pages/DashboardPage.qml:72 settings-qt/qml/pages/DashboardPage.qml:407 settings-qt/qml/pages/DevicesPage.qml:696
 msgid "DPI"
 msgstr ""
 
@@ -1390,7 +1390,7 @@ msgstr ""
 msgid "DPI Up"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:424 settings-qt/bridge/backend.py:736
+#: settings-qt/bridge/backend.py:424 settings-qt/bridge/backend.py:737
 msgid "DPI change"
 msgstr ""
 
@@ -1402,15 +1402,15 @@ msgstr ""
 msgid "DPI presets"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:658
+#: settings-qt/qml/pages/SettingsPage.qml:670
 msgid "Daemon"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:222
+#: settings-qt/qml/Main.qml:224
 msgid "Daemon connected"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:222
+#: settings-qt/qml/Main.qml:224
 msgid "Daemon offline"
 msgstr ""
 
@@ -1418,7 +1418,7 @@ msgstr ""
 msgid "Dark Ember (3D)"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:56 settings-qt/bridge/backend.py:684
+#: settings-qt/qml/Main.qml:58 settings-qt/bridge/backend.py:684
 msgid "Dashboard"
 msgstr ""
 
@@ -1434,7 +1434,7 @@ msgstr ""
 msgid "Debug"
 msgstr ""
 
-#: settings-qt/qml/components/KeypadKeyEditor.qml:154 settings-qt/qml/pages/ScrollPage.qml:343
+#: settings-qt/qml/components/KeypadKeyEditor.qml:154 settings-qt/qml/pages/ScrollPage.qml:347
 msgid "Default"
 msgstr ""
 
@@ -1482,7 +1482,7 @@ msgstr ""
 msgid "Desktop Right"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:395 settings-qt/bridge/backend.py:813
+#: settings-qt/qml/pages/SettingsPage.qml:407 settings-qt/bridge/backend.py:814
 msgid "Desktop environment"
 msgstr ""
 
@@ -1502,11 +1502,11 @@ msgstr ""
 msgid "Dev tools"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1894
+#: settings-qt/bridge/backend.py:1900
 msgid "Developer"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:659
+#: settings-qt/qml/pages/SettingsPage.qml:671
 msgid "Device mode"
 msgstr ""
 
@@ -1514,15 +1514,15 @@ msgstr ""
 msgid "Device status"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:63 settings-qt/qml/pages/EasySwitchPage.qml:201 settings-qt/bridge/backend.py:686
+#: settings-qt/qml/Main.qml:65 settings-qt/qml/pages/EasySwitchPage.qml:201 settings-qt/bridge/backend.py:686
 msgid "Devices"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:195
+#: settings-qt/qml/pages/DevicesPage.qml:196
 msgid "Devices, battery and the keyboard are read through the background service. Start it, then this page fills in by itself."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6041
+#: settings-qt/bridge/backend.py:6071
 msgid "Diagnostics copied. Paste them into your bug report."
 msgstr ""
 
@@ -1554,7 +1554,7 @@ msgstr ""
 msgid "Discord"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:682
+#: settings-qt/qml/pages/SettingsPage.qml:694
 msgid "Documentation"
 msgstr ""
 
@@ -1578,11 +1578,11 @@ msgstr ""
 msgid "Done adjusting markers"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:198
+#: settings-qt/qml/pages/ScrollPage.qml:202
 msgid "Dots per inch: higher moves the pointer further for the same hand movement"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:474
+#: settings-qt/qml/pages/SettingsPage.qml:486
 msgid "Download %1"
 msgstr ""
 
@@ -1658,11 +1658,11 @@ msgstr ""
 msgid "Each press steps to the next DPI preset"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:62 settings-qt/qml/pages/DashboardPage.qml:428 settings-qt/qml/pages/DashboardPage.qml:494 settings-qt/qml/pages/DashboardPage.qml:534 settings-qt/qml/pages/DevicesPage.qml:698 settings-qt/bridge/backend.py:119 settings-qt/bridge/backend.py:686 settings-qt/bridge/backend.py:761
+#: settings-qt/qml/Main.qml:64 settings-qt/qml/pages/DashboardPage.qml:428 settings-qt/qml/pages/DashboardPage.qml:494 settings-qt/qml/pages/DashboardPage.qml:534 settings-qt/qml/pages/DevicesPage.qml:699 settings-qt/bridge/backend.py:119 settings-qt/bridge/backend.py:686 settings-qt/bridge/backend.py:762
 msgid "Easy-Switch"
 msgstr ""
 
-#: settings-qt/qml/pages/EasySwitchPage.qml:214 settings-qt/bridge/backend.py:758
+#: settings-qt/qml/pages/EasySwitchPage.qml:214 settings-qt/bridge/backend.py:759
 msgid "Easy-Switch in the radial menu"
 msgstr ""
 
@@ -1710,7 +1710,7 @@ msgstr ""
 msgid "Editor"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1894
+#: settings-qt/bridge/backend.py:1900
 msgid "Editor, terminal and editing shortcuts"
 msgstr ""
 
@@ -1738,7 +1738,7 @@ msgstr ""
 msgid "Emoji"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:421 settings-qt/bridge/backend.py:734
+#: settings-qt/bridge/backend.py:421 settings-qt/bridge/backend.py:735
 msgid "Empty slice"
 msgstr ""
 
@@ -1762,7 +1762,7 @@ msgstr ""
 msgid "Esc"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:191 settings-qt/bridge/backend.py:731 settings-qt/bridge/backend.py:732 settings-qt/bridge/backend.py:733 settings-qt/bridge/backend.py:734 settings-qt/bridge/backend.py:735 settings-qt/bridge/backend.py:736 settings-qt/bridge/backend.py:737 settings-qt/bridge/backend.py:738 settings-qt/bridge/backend.py:739 settings-qt/bridge/backend.py:740 settings-qt/bridge/backend.py:741 settings-qt/bridge/backend.py:742
+#: settings-qt/qml/pages/HapticsPage.qml:191 settings-qt/bridge/backend.py:732 settings-qt/bridge/backend.py:733 settings-qt/bridge/backend.py:734 settings-qt/bridge/backend.py:735 settings-qt/bridge/backend.py:736 settings-qt/bridge/backend.py:737 settings-qt/bridge/backend.py:738 settings-qt/bridge/backend.py:739 settings-qt/bridge/backend.py:740 settings-qt/bridge/backend.py:741 settings-qt/bridge/backend.py:742 settings-qt/bridge/backend.py:743
 msgid "Events"
 msgstr ""
 
@@ -1770,7 +1770,7 @@ msgstr ""
 msgid "Every slice"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1892
+#: settings-qt/bridge/backend.py:1898
 msgid "Everyday"
 msgstr ""
 
@@ -1786,19 +1786,19 @@ msgstr ""
 msgid "Export As"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:725
+#: settings-qt/qml/pages/SettingsPage.qml:737
 msgid "Export JuhRadial MX settings"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4695 settings-qt/bridge/backend.py:5177
+#: settings-qt/bridge/backend.py:4725 settings-qt/bridge/backend.py:5207
 msgid "Export failed: {error}"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:508 settings-qt/bridge/backend.py:818
+#: settings-qt/qml/pages/SettingsPage.qml:520 settings-qt/bridge/backend.py:819
 msgid "Export settings"
 msgstr ""
 
-#: settings-qt/qml/pages/MacrosPage.qml:102 settings-qt/qml/pages/SettingsPage.qml:511
+#: settings-qt/qml/pages/MacrosPage.qml:102 settings-qt/qml/pages/SettingsPage.qml:523
 msgid "Export…"
 msgstr ""
 
@@ -1806,15 +1806,15 @@ msgstr ""
 msgid "Expressive"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:595
+#: settings-qt/qml/pages/SettingsPage.qml:607
 msgid "Extra actions for the ring, from plugin folders"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3492 settings-qt/bridge/backend.py:4669
+#: settings-qt/bridge/backend.py:3503 settings-qt/bridge/backend.py:4699
 msgid "Extra side button"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:685
+#: settings-qt/qml/pages/DevicesPage.qml:686
 msgid "Features"
 msgstr ""
 
@@ -1886,7 +1886,7 @@ msgstr ""
 msgid "Firm push"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:671
+#: settings-qt/qml/pages/DevicesPage.qml:672
 msgid "Firmware"
 msgstr ""
 
@@ -1894,7 +1894,7 @@ msgstr ""
 msgid "First state"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:50
+#: settings-qt/qml/Main.qml:52
 msgid "First time in %1. Give it its own profile?"
 msgstr ""
 
@@ -1918,7 +1918,7 @@ msgstr ""
 msgid "Fixed gap"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:65 settings-qt/qml/pages/DashboardPage.qml:438 settings-qt/qml/pages/FlowPage.qml:195 settings-qt/qml/pages/FlowPage.qml:207 settings-qt/bridge/backend.py:687 settings-qt/bridge/backend.py:782 settings-qt/bridge/backend.py:783 settings-qt/bridge/backend.py:784 settings-qt/bridge/backend.py:785 settings-qt/bridge/backend.py:786
+#: settings-qt/qml/Main.qml:67 settings-qt/qml/pages/DashboardPage.qml:438 settings-qt/qml/pages/FlowPage.qml:195 settings-qt/qml/pages/FlowPage.qml:207 settings-qt/bridge/backend.py:687 settings-qt/bridge/backend.py:783 settings-qt/bridge/backend.py:784 settings-qt/bridge/backend.py:785 settings-qt/bridge/backend.py:786 settings-qt/bridge/backend.py:787
 msgid "Flow"
 msgstr ""
 
@@ -1970,15 +1970,15 @@ msgstr ""
 msgid "For games GameMode does not see, and apps that want the gaming presets"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:370
+#: settings-qt/qml/pages/SettingsPage.qml:382
 msgid "For this window and the radial menu"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:785
+#: settings-qt/qml/pages/DevicesPage.qml:786
 msgid "For when detection picks the wrong mouse"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:413 settings-qt/qml/pages/DevicesPage.qml:790 settings-qt/qml/pages/DevicesPage.qml:793 settings-qt/bridge/backend.py:770
+#: settings-qt/qml/Main.qml:415 settings-qt/qml/pages/DevicesPage.qml:791 settings-qt/qml/pages/DevicesPage.qml:794 settings-qt/bridge/backend.py:771
 msgid "Force generic mode"
 msgstr ""
 
@@ -1986,7 +1986,7 @@ msgstr ""
 msgid "Forget"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5927
+#: settings-qt/bridge/backend.py:5957
 msgid "Forgotten. It has to be approved again to use Flow"
 msgstr ""
 
@@ -2010,11 +2010,11 @@ msgstr ""
 msgid "Forward"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3493 settings-qt/bridge/backend.py:4667
+#: settings-qt/bridge/backend.py:3504 settings-qt/bridge/backend.py:4697
 msgid "Forward button"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:356
+#: settings-qt/qml/pages/DevicesPage.qml:357
 msgid "Found. Turn on its support to see its battery and backlight"
 msgstr ""
 
@@ -2038,7 +2038,7 @@ msgstr ""
 msgid "Front"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:246
+#: settings-qt/qml/pages/SettingsPage.qml:258
 msgid "Frost what is behind the ring"
 msgstr ""
 
@@ -2062,7 +2062,7 @@ msgstr ""
 msgid "GNOME on Wayland has no scroll speed setting"
 msgstr ""
 
-#: settings-qt/qml/pages/GamingPage.qml:353 settings-qt/bridge/backend.py:780
+#: settings-qt/qml/pages/GamingPage.qml:353 settings-qt/bridge/backend.py:781
 msgid "Game macros"
 msgstr ""
 
@@ -2070,7 +2070,7 @@ msgstr ""
 msgid "Games started with gamemoderun, or with GameMode switched on in Steam, Lutris or Heroic"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:64 settings-qt/qml/pages/ScrollPage.qml:186 settings-qt/bridge/backend.py:686
+#: settings-qt/qml/Main.qml:66 settings-qt/qml/pages/ScrollPage.qml:190 settings-qt/bridge/backend.py:686
 msgid "Gaming"
 msgstr ""
 
@@ -2078,15 +2078,15 @@ msgstr ""
 msgid "Gaming Mode On/Off"
 msgstr ""
 
-#: settings-qt/qml/pages/DashboardPage.qml:433 settings-qt/qml/pages/GamingPage.qml:89 settings-qt/qml/pages/GamingPage.qml:94 settings-qt/bridge/backend.py:773 settings-qt/bridge/backend.py:773
+#: settings-qt/qml/pages/DashboardPage.qml:433 settings-qt/qml/pages/GamingPage.qml:89 settings-qt/qml/pages/GamingPage.qml:94 settings-qt/bridge/backend.py:774 settings-qt/bridge/backend.py:774
 msgid "Gaming mode"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:185
+#: settings-qt/qml/pages/ScrollPage.qml:189
 msgid "Gaming mode is on and sets its own DPI until you turn it off."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4292
+#: settings-qt/bridge/backend.py:4322
 msgid "Gaming mode needs the JuhRadial service"
 msgstr ""
 
@@ -2106,15 +2106,15 @@ msgstr ""
 msgid "General"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:420
+#: settings-qt/qml/Main.qml:422
 msgid "Generic mode is on: the Logitech tabs are hidden. Pick the menu button on Devices."
 msgstr ""
 
-#: settings-qt/qml/Main.qml:407
+#: settings-qt/qml/Main.qml:409
 msgid "Generic mouse"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:216
+#: settings-qt/qml/pages/DevicesPage.qml:217
 msgid "Generic mouse mode is on, so Logitech features are hidden."
 msgstr ""
 
@@ -2122,11 +2122,11 @@ msgstr ""
 msgid "Gesture"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:698 settings-qt/bridge/backend.py:699
+#: settings-qt/qml/pages/DevicesPage.qml:699 settings-qt/bridge/backend.py:699
 msgid "Gesture button"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:422 settings-qt/bridge/backend.py:735
+#: settings-qt/bridge/backend.py:422 settings-qt/bridge/backend.py:736
 msgid "Gesture threshold"
 msgstr ""
 
@@ -2142,7 +2142,7 @@ msgstr ""
 msgid "Git"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:683
+#: settings-qt/qml/pages/SettingsPage.qml:695
 msgid "GitHub"
 msgstr ""
 
@@ -2154,7 +2154,7 @@ msgstr ""
 msgid "Give a ring slice the submenu action to add links here."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3738
+#: settings-qt/bridge/backend.py:3749
 msgid "Give a slice a submenu first"
 msgstr ""
 
@@ -2190,7 +2190,7 @@ msgstr ""
 msgid "Go to Line"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:111
+#: settings-qt/qml/Main.qml:113
 msgid "Go to tab 1 to 10"
 msgstr ""
 
@@ -2242,11 +2242,11 @@ msgstr ""
 msgid "Happy"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:221 settings-qt/bridge/backend.py:743
+#: settings-qt/qml/pages/HapticsPage.qml:221 settings-qt/bridge/backend.py:744
 msgid "Haptic Sense Panel"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:121 settings-qt/qml/pages/HapticsPage.qml:128 settings-qt/bridge/backend.py:729 settings-qt/bridge/backend.py:730
+#: settings-qt/qml/pages/HapticsPage.qml:121 settings-qt/qml/pages/HapticsPage.qml:128 settings-qt/bridge/backend.py:730 settings-qt/bridge/backend.py:731
 msgid "Haptic feedback"
 msgstr ""
 
@@ -2266,15 +2266,15 @@ msgstr ""
 msgid "Haptic style changed"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:59 settings-qt/qml/pages/DashboardPage.qml:420 settings-qt/qml/pages/DevicesPage.qml:339 settings-qt/qml/pages/DevicesPage.qml:697 settings-qt/bridge/backend.py:685
+#: settings-qt/qml/Main.qml:61 settings-qt/qml/pages/DashboardPage.qml:420 settings-qt/qml/pages/DevicesPage.qml:340 settings-qt/qml/pages/DevicesPage.qml:698 settings-qt/bridge/backend.py:685
 msgid "Haptics"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:312 settings-qt/bridge/backend.py:455
+#: settings-qt/qml/pages/ScrollPage.qml:316 settings-qt/bridge/backend.py:455
 msgid "Hard"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:696
+#: settings-qt/qml/pages/DevicesPage.qml:697
 msgid "Hi-res scroll"
 msgstr ""
 
@@ -2282,7 +2282,7 @@ msgstr ""
 msgid "Hidden"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:724 settings-qt/qml/pages/HapticsPage.qml:275
+#: settings-qt/qml/pages/DevicesPage.qml:725 settings-qt/qml/pages/HapticsPage.qml:275
 msgid "Hide"
 msgstr ""
 
@@ -2290,7 +2290,7 @@ msgstr ""
 msgid "Hide Docks"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:376 settings-qt/qml/pages/SettingsPage.qml:238
+#: settings-qt/qml/Main.qml:378 settings-qt/qml/pages/SettingsPage.qml:238
 msgid "Hide the ring and show only the action icons"
 msgstr ""
 
@@ -2298,11 +2298,15 @@ msgstr ""
 msgid "High"
 msgstr ""
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr ""
+
 #: settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:458 settings-qt/qml/pages/FlowPage.qml:462 settings-qt/bridge/backend.py:792
+#: settings-qt/qml/pages/FlowPage.qml:458 settings-qt/qml/pages/FlowPage.qml:462 settings-qt/bridge/backend.py:793
 msgid "Hold Ctrl to cross"
 msgstr ""
 
@@ -2322,7 +2326,7 @@ msgstr ""
 msgid "Hold the wheel in one mode while playing; your usual mode comes back after"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:212 settings-qt/qml/components/CustomActionEditor.qml:214
+#: settings-qt/qml/components/CustomActionEditor.qml:213 settings-qt/qml/components/CustomActionEditor.qml:215
 msgid "Hold while pressed"
 msgstr ""
 
@@ -2338,19 +2342,19 @@ msgstr ""
 msgid "How Easy-Switch works"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:178
+#: settings-qt/qml/pages/ScrollPage.qml:182
 msgid "How fast the pointer moves, and the stops of the DPI buttons"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:326
+#: settings-qt/qml/pages/ScrollPage.qml:330
 msgid "How firmly the wheel clicks from notch to notch in ratchet mode"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:408 settings-qt/qml/pages/FlowPage.qml:415 settings-qt/bridge/backend.py:788
+#: settings-qt/qml/pages/FlowPage.qml:408 settings-qt/qml/pages/FlowPage.qml:415 settings-qt/bridge/backend.py:789
 msgid "How firmly to push"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:291
+#: settings-qt/qml/pages/ScrollPage.qml:295
 msgid "How hard you flick before the wheel spins freely"
 msgstr ""
 
@@ -2370,6 +2374,14 @@ msgstr ""
 msgid "How hard you press the panel to click it. Logitech's default sits between Medium and Hard"
 msgstr ""
 
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr ""
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid "How solid the ring's background is. Icons and labels stay solid. With \"%1\" on, what shows through is frosted"
+msgstr ""
+
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
 msgstr ""
@@ -2382,11 +2394,11 @@ msgstr ""
 msgid "How this computer shows on this page. The mouse calls it %1"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:275
+#: settings-qt/qml/pages/SettingsPage.qml:287
 msgid "How this settings window looks"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:604
+#: settings-qt/qml/pages/SettingsPage.qml:616
 msgid "How to write one"
 msgstr ""
 
@@ -2414,11 +2426,11 @@ msgstr ""
 msgid "Icon in radial menu for %1"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:130 settings-qt/bridge/backend.py:805
+#: settings-qt/qml/pages/SettingsPage.qml:130 settings-qt/bridge/backend.py:806
 msgid "Icon size"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:156 settings-qt/qml/pages/ThemesPage.qml:360 settings-qt/qml/pages/ThemesPage.qml:371 settings-qt/bridge/backend.py:797 settings-qt/bridge/backend.py:806
+#: settings-qt/qml/pages/SettingsPage.qml:156 settings-qt/qml/pages/ThemesPage.qml:360 settings-qt/qml/pages/ThemesPage.qml:371 settings-qt/bridge/backend.py:798 settings-qt/bridge/backend.py:807
 msgid "Icon style"
 msgstr ""
 
@@ -2426,7 +2438,7 @@ msgstr ""
 msgid "Identify screens"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2640
+#: settings-qt/bridge/backend.py:2646
 msgid "Identify screens needs X11 windows, which the ring does not use on this desktop."
 msgstr ""
 
@@ -2438,11 +2450,11 @@ msgstr ""
 msgid "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:798
+#: settings-qt/qml/pages/SettingsPage.qml:810
 msgid "Import"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:733
+#: settings-qt/qml/pages/SettingsPage.qml:745
 msgid "Import JuhRadial MX settings"
 msgstr ""
 
@@ -2450,7 +2462,7 @@ msgstr ""
 msgid "Import a keypad pack"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5225
+#: settings-qt/bridge/backend.py:5255
 msgid "Import failed: {error}"
 msgstr ""
 
@@ -2458,15 +2470,15 @@ msgstr ""
 msgid "Import pack"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:516 settings-qt/bridge/backend.py:819
+#: settings-qt/qml/pages/SettingsPage.qml:528 settings-qt/bridge/backend.py:820
 msgid "Import settings"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:767
+#: settings-qt/qml/pages/SettingsPage.qml:779
 msgid "Import this backup?"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4710
+#: settings-qt/bridge/backend.py:4740
 msgid "Imported macro"
 msgstr ""
 
@@ -2474,11 +2486,11 @@ msgstr ""
 msgid "Imports"
 msgstr ""
 
-#: settings-qt/qml/pages/MacrosPage.qml:328 settings-qt/qml/pages/SettingsPage.qml:519
+#: settings-qt/qml/pages/MacrosPage.qml:328 settings-qt/qml/pages/SettingsPage.qml:531
 msgid "Import…"
 msgstr ""
 
-#: settings-qt/qml/pages/GamingPage.qml:297 settings-qt/bridge/backend.py:776 settings-qt/bridge/backend.py:777 settings-qt/bridge/backend.py:778 settings-qt/bridge/backend.py:779 settings-qt/bridge/backend.py:780
+#: settings-qt/qml/pages/GamingPage.qml:297 settings-qt/bridge/backend.py:777 settings-qt/bridge/backend.py:778 settings-qt/bridge/backend.py:779 settings-qt/bridge/backend.py:780 settings-qt/bridge/backend.py:781
 msgid "In games"
 msgstr ""
 
@@ -2498,7 +2510,7 @@ msgstr ""
 msgid "Install xinput to change pointer acceleration"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:364
+#: settings-qt/qml/pages/SettingsPage.qml:376
 msgid "Interface language and desktop integration"
 msgstr ""
 
@@ -2506,7 +2518,7 @@ msgstr ""
 msgid "Interview"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:478 settings-qt/bridge/backend.py:726
+#: settings-qt/qml/pages/ScrollPage.qml:482 settings-qt/bridge/backend.py:726
 msgid "Invert direction"
 msgstr ""
 
@@ -2542,7 +2554,7 @@ msgstr ""
 msgid "JuhRadial MX %1 is out."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:674
+#: settings-qt/qml/pages/DevicesPage.qml:675
 msgid "JuhRadial service"
 msgstr ""
 
@@ -2550,7 +2562,7 @@ msgstr ""
 msgid "Kdenlive"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:503
+#: settings-qt/qml/pages/SettingsPage.qml:515
 msgid "Keep a copy of your setup or move it to another machine"
 msgstr ""
 
@@ -2598,7 +2610,7 @@ msgstr ""
 msgid "Key saved"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:431 settings-qt/qml/pages/DevicesPage.qml:557 settings-qt/bridge/backend.py:764 settings-qt/bridge/backend.py:765 settings-qt/bridge/backend.py:766
+#: settings-qt/qml/pages/DevicesPage.qml:432 settings-qt/qml/pages/DevicesPage.qml:558 settings-qt/bridge/backend.py:765 settings-qt/bridge/backend.py:766 settings-qt/bridge/backend.py:767
 msgid "Keyboard"
 msgstr ""
 
@@ -2606,11 +2618,11 @@ msgstr ""
 msgid "Keyboard %1%"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2903
+#: settings-qt/bridge/backend.py:2909
 msgid "Keyboard battery low"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:103
+#: settings-qt/qml/Main.qml:105
 msgid "Keyboard shortcuts"
 msgstr ""
 
@@ -2626,15 +2638,15 @@ msgstr ""
 msgid "Keypad pack (*.zip)"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:202
+#: settings-qt/qml/components/CustomActionEditor.qml:203
 msgid "Keypad page"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1708
+#: settings-qt/bridge/backend.py:1714
 msgid "Keypad saved; reconnect the device to refresh its keys"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1703
+#: settings-qt/bridge/backend.py:1709
 msgid "Keypad saved; the service could not reload it"
 msgstr ""
 
@@ -2642,7 +2654,7 @@ msgstr ""
 msgid "Keys"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:106
+#: settings-qt/qml/components/CustomActionEditor.qml:107
 msgid "Kind of action"
 msgstr ""
 
@@ -2658,19 +2670,19 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:369 settings-qt/bridge/backend.py:812
+#: settings-qt/qml/pages/SettingsPage.qml:381 settings-qt/bridge/backend.py:813
 msgid "Language"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:364 settings-qt/bridge/backend.py:812 settings-qt/bridge/backend.py:813 settings-qt/bridge/backend.py:814
+#: settings-qt/qml/pages/SettingsPage.qml:376 settings-qt/bridge/backend.py:813 settings-qt/bridge/backend.py:814 settings-qt/bridge/backend.py:815
 msgid "Language & desktop"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:326 settings-qt/qml/pages/DevicesPage.qml:411
+#: settings-qt/qml/pages/DevicesPage.qml:327 settings-qt/qml/pages/DevicesPage.qml:412
 msgid "Last reading"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:435
+#: settings-qt/qml/pages/SettingsPage.qml:447
 msgid "Launch behaviour, tray and updates"
 msgstr ""
 
@@ -2694,15 +2706,15 @@ msgstr ""
 msgid "Left is a firm push, right a light touch"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3866
+#: settings-qt/bridge/backend.py:3877
 msgid "Letters, digits, dots, dashes and underscores only"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:468
+#: settings-qt/qml/pages/DevicesPage.qml:469
 msgid "Level %1 of %2. 0 turns the backlight off"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:750 settings-qt/bridge/backend.py:751 settings-qt/bridge/backend.py:752
+#: settings-qt/bridge/backend.py:751 settings-qt/bridge/backend.py:752 settings-qt/bridge/backend.py:753
 msgid "Library"
 msgstr ""
 
@@ -2710,11 +2722,11 @@ msgstr ""
 msgid "LibreOffice"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:685
+#: settings-qt/qml/pages/SettingsPage.qml:697
 msgid "License"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:299 settings-qt/bridge/backend.py:455
+#: settings-qt/qml/pages/ScrollPage.qml:303 settings-qt/bridge/backend.py:455
 msgid "Light"
 msgstr ""
 
@@ -2730,7 +2742,7 @@ msgstr ""
 msgid "Line"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:430
+#: settings-qt/qml/pages/ScrollPage.qml:434
 msgid "Line %1"
 msgstr ""
 
@@ -2746,11 +2758,11 @@ msgstr ""
 msgid "Line by line"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:385
+#: settings-qt/qml/pages/ScrollPage.qml:389
 msgid "Lines per wheel notch, set in your desktop"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:108 settings-qt/qml/components/CustomActionEditor.qml:161 settings-qt/qml/components/SliceEditor.qml:139 settings-qt/qml/pages/ButtonsPage.qml:891
+#: settings-qt/qml/components/CustomActionEditor.qml:109 settings-qt/qml/components/CustomActionEditor.qml:162 settings-qt/qml/components/SliceEditor.qml:139 settings-qt/qml/pages/ButtonsPage.qml:891
 msgid "Link"
 msgstr ""
 
@@ -2762,7 +2774,7 @@ msgstr ""
 msgid "Listening for your other computer"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:469
+#: settings-qt/qml/pages/DevicesPage.qml:470
 msgid "Lit at level %1 of %2 right now. Moving the slider switches to Manual"
 msgstr ""
 
@@ -2786,19 +2798,19 @@ msgstr ""
 msgid "Lock tests"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:603
+#: settings-qt/qml/pages/DevicesPage.qml:604
 msgid "Logi Bolt receiver %1"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6135
+#: settings-qt/bridge/backend.py:6165
 msgid "Login entry repaired"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:432
+#: settings-qt/qml/pages/DevicesPage.qml:433
 msgid "Logitech MX Keys S over its receiver"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:601
+#: settings-qt/qml/pages/SettingsPage.qml:613
 msgid "Look for new plugins"
 msgstr ""
 
@@ -2814,11 +2826,11 @@ msgstr ""
 msgid "Low"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:426 settings-qt/bridge/backend.py:738
+#: settings-qt/bridge/backend.py:426 settings-qt/bridge/backend.py:739
 msgid "Low battery"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:68 settings-qt/qml/pages/KeypadPage.qml:73 settings-qt/bridge/backend.py:683 settings-qt/bridge/backend.py:692 settings-qt/bridge/backend.py:693 settings-qt/bridge/backend.py:694
+#: settings-qt/qml/Main.qml:70 settings-qt/qml/pages/KeypadPage.qml:73 settings-qt/bridge/backend.py:683 settings-qt/bridge/backend.py:692 settings-qt/bridge/backend.py:693 settings-qt/bridge/backend.py:694
 msgid "MX Keypad"
 msgstr ""
 
@@ -2826,11 +2838,11 @@ msgstr ""
 msgid "MX Keypad with nine display keys and two page buttons"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:362 settings-qt/qml/pages/DevicesPage.qml:384
+#: settings-qt/qml/pages/DevicesPage.qml:363 settings-qt/qml/pages/DevicesPage.qml:385
 msgid "MX Keys S"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:438 settings-qt/qml/pages/DevicesPage.qml:441 settings-qt/bridge/backend.py:764
+#: settings-qt/qml/pages/DevicesPage.qml:439 settings-qt/qml/pages/DevicesPage.qml:442 settings-qt/bridge/backend.py:765
 msgid "MX Keys S support"
 msgstr ""
 
@@ -2838,15 +2850,15 @@ msgstr ""
 msgid "Mac"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:109 settings-qt/qml/components/CustomActionEditor.qml:221 settings-qt/bridge/backend.py:4651
+#: settings-qt/qml/components/CustomActionEditor.qml:110 settings-qt/qml/components/CustomActionEditor.qml:222 settings-qt/bridge/backend.py:4681
 msgid "Macro"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:19
+#: settings-qt/qml/Main.qml:21
 msgid "Macro deleted"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4697
+#: settings-qt/bridge/backend.py:4727
 msgid "Macro exported"
 msgstr ""
 
@@ -2854,7 +2866,7 @@ msgstr ""
 msgid "Macro files (*.json)"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:428 settings-qt/bridge/backend.py:740
+#: settings-qt/bridge/backend.py:428 settings-qt/bridge/backend.py:741
 msgid "Macro finishes"
 msgstr ""
 
@@ -2862,7 +2874,7 @@ msgstr ""
 msgid "Macro name"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:427 settings-qt/bridge/backend.py:739
+#: settings-qt/bridge/backend.py:427 settings-qt/bridge/backend.py:740
 msgid "Macro starts"
 msgstr ""
 
@@ -2874,19 +2886,19 @@ msgstr ""
 msgid "Macro: %1"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4678
+#: settings-qt/bridge/backend.py:4708
 msgid "Macro: {name}"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:60 settings-qt/qml/pages/GamingPage.qml:355 settings-qt/bridge/backend.py:685
+#: settings-qt/qml/Main.qml:62 settings-qt/qml/pages/GamingPage.qml:355 settings-qt/bridge/backend.py:685
 msgid "Macros"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:774
+#: settings-qt/qml/pages/SettingsPage.qml:786
 msgid "Made %1"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:261
+#: settings-qt/qml/pages/ScrollPage.qml:265
 msgid "MagSpeed modes, direction and speed"
 msgstr ""
 
@@ -2910,11 +2922,11 @@ msgstr ""
 msgid "Make this page a folder"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:458
+#: settings-qt/qml/pages/DevicesPage.qml:459
 msgid "Manual"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:452
+#: settings-qt/qml/pages/DevicesPage.qml:453
 msgid "Manual: the brightness below stays as you set it"
 msgstr ""
 
@@ -2922,7 +2934,7 @@ msgstr ""
 msgid "Mark Read"
 msgstr ""
 
-#: settings-qt/qml/pages/ThemesPage.qml:132 settings-qt/bridge/backend.py:795
+#: settings-qt/qml/pages/ThemesPage.qml:132 settings-qt/bridge/backend.py:796
 msgid "Match the desktop accent"
 msgstr ""
 
@@ -2930,7 +2942,7 @@ msgstr ""
 msgid "Maximize Window"
 msgstr ""
 
-#: settings-qt/qml/pages/ButtonsPage.qml:984 settings-qt/bridge/backend.py:1893 settings-qt/bridge/backend.py:118 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
+#: settings-qt/qml/pages/ButtonsPage.qml:984 settings-qt/bridge/backend.py:1899 settings-qt/bridge/backend.py:118 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
 msgid "Media"
 msgstr ""
 
@@ -2946,15 +2958,15 @@ msgstr ""
 msgid "Meeting"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1895
+#: settings-qt/bridge/backend.py:1901
 msgid "Meetings"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:245 settings-qt/bridge/backend.py:807
+#: settings-qt/qml/pages/SettingsPage.qml:246 settings-qt/qml/pages/SettingsPage.qml:257 settings-qt/bridge/backend.py:808
 msgid "Menu background blur"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:418 settings-qt/bridge/backend.py:731
+#: settings-qt/bridge/backend.py:418 settings-qt/bridge/backend.py:732
 msgid "Menu opens"
 msgstr ""
 
@@ -2982,7 +2994,7 @@ msgstr ""
 msgid "Middle Click"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3495
+#: settings-qt/bridge/backend.py:3506
 msgid "Middle click"
 msgstr ""
 
@@ -3006,11 +3018,11 @@ msgstr ""
 msgid "Mode shift"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:654 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/art/art.json
+#: settings-qt/qml/pages/DevicesPage.qml:655 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/art/art.json
 msgid "Model"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:431 settings-qt/bridge/backend.py:742
+#: settings-qt/bridge/backend.py:431 settings-qt/bridge/backend.py:743
 msgid "Monitor switch"
 msgstr ""
 
@@ -3026,15 +3038,15 @@ msgstr ""
 msgid "More"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:547 settings-qt/qml/pages/HapticsPage.qml:205 settings-qt/bridge/backend.py:116
+#: settings-qt/qml/pages/DevicesPage.qml:548 settings-qt/qml/pages/HapticsPage.qml:205 settings-qt/bridge/backend.py:116
 msgid "Mouse"
 msgstr ""
 
-#: settings-qt/qml/pages/EasySwitchPage.qml:193 settings-qt/bridge/backend.py:760
+#: settings-qt/qml/pages/EasySwitchPage.qml:193 settings-qt/bridge/backend.py:761
 msgid "Mouse and keyboard move together"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2894
+#: settings-qt/bridge/backend.py:2900
 msgid "Mouse battery low"
 msgstr ""
 
@@ -3042,7 +3054,7 @@ msgstr ""
 msgid "Mouse button"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:425 settings-qt/bridge/backend.py:737
+#: settings-qt/bridge/backend.py:425 settings-qt/bridge/backend.py:738
 msgid "Mouse returns"
 msgstr ""
 
@@ -3050,7 +3062,7 @@ msgstr ""
 msgid "Move"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:114
+#: settings-qt/qml/Main.qml:116
 msgid "Move between and use controls"
 msgstr ""
 
@@ -3066,7 +3078,7 @@ msgstr ""
 msgid "Move page up"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:397 settings-qt/qml/pages/FlowPage.qml:401 settings-qt/bridge/backend.py:787
+#: settings-qt/qml/pages/FlowPage.qml:397 settings-qt/qml/pages/FlowPage.qml:401 settings-qt/bridge/backend.py:788
 msgid "Move the cursor across the edge"
 msgstr ""
 
@@ -3106,7 +3118,7 @@ msgstr ""
 msgid "Name this macro"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:352 settings-qt/bridge/backend.py:722
+#: settings-qt/qml/pages/ScrollPage.qml:356 settings-qt/bridge/backend.py:722
 msgid "Natural scrolling"
 msgstr ""
 
@@ -3174,15 +3186,15 @@ msgstr ""
 msgid "New link"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4486
+#: settings-qt/bridge/backend.py:4516
 msgid "New macro"
 msgstr ""
 
-#: settings-qt/qml/pages/KeypadPage.qml:269 settings-qt/qml/pages/KeypadPage.qml:318 settings-qt/bridge/backend.py:1774
+#: settings-qt/qml/pages/KeypadPage.qml:269 settings-qt/qml/pages/KeypadPage.qml:318 settings-qt/bridge/backend.py:1780
 msgid "New page"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:207 settings-qt/bridge/keypad.py:286 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
+#: settings-qt/qml/components/CustomActionEditor.qml:208 settings-qt/bridge/keypad.py:286 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
 msgid "Next"
 msgstr ""
 
@@ -3214,7 +3226,7 @@ msgstr ""
 msgid "Next keypad page"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:203
+#: settings-qt/qml/components/CustomActionEditor.qml:204
 msgid "Next page"
 msgstr ""
 
@@ -3222,7 +3234,7 @@ msgstr ""
 msgid "Next preset"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:113
+#: settings-qt/qml/Main.qml:115
 msgid "Next tab (Shift for previous)"
 msgstr ""
 
@@ -3230,11 +3242,11 @@ msgstr ""
 msgid "Nine keys, your everyday actions"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:590
+#: settings-qt/qml/pages/DevicesPage.qml:591
 msgid "No Bolt or Unifying receiver is plugged in. Devices on Bluetooth pair through your desktop's Bluetooth settings."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:510
+#: settings-qt/qml/pages/DevicesPage.qml:511
 msgid "No MX Keys S found. Pair it with a Bolt or Unifying receiver on this computer; a keyboard on Bluetooth only is not supported yet."
 msgstr ""
 
@@ -3242,15 +3254,15 @@ msgstr ""
 msgid "No app profiles yet"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:143
+#: settings-qt/qml/components/CustomActionEditor.qml:144
 msgid "No application chosen"
 msgstr ""
 
-#: settings-qt/qml/components/AppPicker.qml:134
+#: settings-qt/qml/components/AppPicker.qml:136
 msgid "No applications found"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4665
+#: settings-qt/bridge/backend.py:4695
 msgid "No button"
 msgstr ""
 
@@ -3258,7 +3270,7 @@ msgstr ""
 msgid "No button opens it yet"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:345
+#: settings-qt/qml/pages/SettingsPage.qml:357
 msgid "No fades, slides or crossfades in this window."
 msgstr ""
 
@@ -3266,7 +3278,7 @@ msgstr ""
 msgid "No firewall service is running here, so Flow is not blocked by one."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4436
+#: settings-qt/bridge/backend.py:4466
 msgid "No keyboard to record from. Your user needs to read /dev/input "
 msgstr ""
 
@@ -3278,7 +3290,7 @@ msgstr ""
 msgid "No macros yet"
 msgstr ""
 
-#: settings-qt/qml/components/ActionPicker.qml:204 settings-qt/qml/components/AppPicker.qml:134 settings-qt/qml/components/KeypadArtPicker.qml:143
+#: settings-qt/qml/components/ActionPicker.qml:205 settings-qt/qml/components/AppPicker.qml:136 settings-qt/qml/components/KeypadArtPicker.qml:144
 msgid "No match"
 msgstr ""
 
@@ -3286,7 +3298,7 @@ msgstr ""
 msgid "No mouse found. Changes are saved and sent when it connects."
 msgstr ""
 
-#: settings-qt/qml/Main.qml:432 settings-qt/qml/pages/DashboardPage.qml:246 settings-qt/qml/pages/DevicesPage.qml:278 settings-qt/qml/pages/DevicesPage.qml:305 settings-qt/qml/pages/DevicesPage.qml:548 settings-qt/qml/pages/DevicesPage.qml:654
+#: settings-qt/qml/Main.qml:434 settings-qt/qml/pages/DashboardPage.qml:246 settings-qt/qml/pages/DevicesPage.qml:279 settings-qt/qml/pages/DevicesPage.qml:306 settings-qt/qml/pages/DevicesPage.qml:549 settings-qt/qml/pages/DevicesPage.qml:655
 msgid "No mouse yet"
 msgstr ""
 
@@ -3298,15 +3310,15 @@ msgstr ""
 msgid "No pages yet"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:235
+#: settings-qt/qml/components/CustomActionEditor.qml:236
 msgid "No plugins installed"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:611
+#: settings-qt/qml/pages/SettingsPage.qml:623
 msgid "No plugins yet"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2018
+#: settings-qt/bridge/backend.py:2024
 msgid "No portable.json in this pack"
 msgstr ""
 
@@ -3318,7 +3330,7 @@ msgstr ""
 msgid "No pulses while one of these apps is in front"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:222
+#: settings-qt/qml/components/CustomActionEditor.qml:223
 msgid "No saved macros yet"
 msgstr ""
 
@@ -3330,7 +3342,7 @@ msgstr ""
 msgid "No steps yet. Add keys, text, a pause, a click or scrolling below."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:696
+#: settings-qt/qml/pages/SettingsPage.qml:708
 msgid "No telemetry. JuhRadial MX sends nothing about you; the only network request is the optional daily update check."
 msgstr ""
 
@@ -3338,7 +3350,7 @@ msgstr ""
 msgid "Nodes"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:718
+#: settings-qt/qml/pages/DevicesPage.qml:719
 msgid "None. Pick This mouse only on the Buttons tab to give this mouse its own buttons"
 msgstr ""
 
@@ -3350,7 +3362,7 @@ msgstr ""
 msgid "Normal push"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5786
+#: settings-qt/bridge/backend.py:5816
 msgid "Not checked yet."
 msgstr ""
 
@@ -3362,23 +3374,23 @@ msgstr ""
 msgid "Not found"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:357
+#: settings-qt/qml/pages/DevicesPage.qml:358
 msgid "Not found. Connect it with its Bolt or Unifying receiver"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:623
+#: settings-qt/qml/pages/SettingsPage.qml:635
 msgid "Not loaded"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:707
+#: settings-qt/qml/pages/DevicesPage.qml:708
 msgid "Not reported yet"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:548
+#: settings-qt/qml/pages/SettingsPage.qml:560
 msgid "Not running. Buttons, haptics and the ring do not work without it."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:558
+#: settings-qt/qml/pages/SettingsPage.qml:570
 msgid "Not running. The gesture button has nothing to open."
 msgstr ""
 
@@ -3402,7 +3414,7 @@ msgstr ""
 msgid "Nothing overridden yet: open it to choose"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:609
+#: settings-qt/qml/pages/DevicesPage.qml:610
 msgid "Nothing paired, or the receiver did not answer"
 msgstr ""
 
@@ -3410,15 +3422,15 @@ msgstr ""
 msgid "Nothing shows up? A firewall may block Flow."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4476
+#: settings-qt/bridge/backend.py:4506
 msgid "Nothing was recorded. Press some keys while it records."
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:275
+#: settings-qt/qml/pages/ScrollPage.qml:279
 msgid "Now: clicking"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:275
+#: settings-qt/qml/pages/ScrollPage.qml:279
 msgid "Now: spinning"
 msgstr ""
 
@@ -3446,7 +3458,7 @@ msgstr ""
 msgid "Off: Flow still shares the clipboard, the cursor stays here"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:239
+#: settings-qt/qml/pages/ScrollPage.qml:243
 msgid "Off: the pointer moves exactly as far as the mouse"
 msgstr ""
 
@@ -3458,11 +3470,11 @@ msgstr ""
 msgid "On"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4661
+#: settings-qt/bridge/backend.py:4691
 msgid "On / off"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:495
+#: settings-qt/qml/pages/DevicesPage.qml:496
 msgid "On a cable, stay on for"
 msgstr ""
 
@@ -3478,11 +3490,11 @@ msgstr ""
 msgid "On in this app"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4051
+#: settings-qt/bridge/backend.py:4062
 msgid "On this desktop a crossing is noticed only while the pointer is over an XWayland window."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4049
+#: settings-qt/bridge/backend.py:4060
 msgid "On this desktop only apps that run through XWayland are seen."
 msgstr ""
 
@@ -3494,11 +3506,11 @@ msgstr ""
 msgid "On while a game runs, off again when it ends. A switch you flipped yourself stays as you left it"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:238
+#: settings-qt/qml/pages/ScrollPage.qml:242
 msgid "On: faster movements carry the pointer further"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4658
+#: settings-qt/bridge/backend.py:4688
 msgid "Once"
 msgstr ""
 
@@ -3510,7 +3522,7 @@ msgstr ""
 msgid "One feel for every event, from barely there to lively"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:530
+#: settings-qt/qml/pages/DevicesPage.qml:531
 msgid "One notification per charge, and the tray icon turns red"
 msgstr ""
 
@@ -3522,7 +3534,7 @@ msgstr ""
 msgid "One soft, rounded click"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:509
+#: settings-qt/qml/pages/SettingsPage.qml:521
 msgid "One zip file with your configuration, profiles, macros, slice icons and themes. Flow pairing keys stay on this machine"
 msgstr ""
 
@@ -3530,7 +3542,7 @@ msgstr ""
 msgid "One-press prompts for AI coding agents: plan, test first, review and debugging. Pasted into Claude Code, Codex and the desktop apps."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:247
+#: settings-qt/qml/pages/SettingsPage.qml:259
 msgid "Only KDE Plasma can frost the background behind the ring"
 msgstr ""
 
@@ -3566,11 +3578,11 @@ msgstr ""
 msgid "Open file"
 msgstr ""
 
-#: settings-qt/qml/pages/DashboardPage.qml:336 settings-qt/qml/pages/SettingsPage.qml:569
+#: settings-qt/qml/pages/DashboardPage.qml:336 settings-qt/qml/pages/SettingsPage.qml:581
 msgid "Open log"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:613 settings-qt/qml/pages/SettingsPage.qml:632
+#: settings-qt/qml/pages/SettingsPage.qml:625 settings-qt/qml/pages/SettingsPage.qml:644
 msgid "Open plugins folder"
 msgstr ""
 
@@ -3654,15 +3666,15 @@ msgstr ""
 msgid "Own ring"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2092
+#: settings-qt/bridge/backend.py:2098
 msgid "Pack imported: {n} pages. Keys without a Linux action keep their picture for you to assign."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2315
+#: settings-qt/bridge/backend.py:2321
 msgid "Pack saved: {path}"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:110 settings-qt/bridge/backend.py:2071
+#: settings-qt/qml/components/CustomActionEditor.qml:111 settings-qt/bridge/backend.py:2077
 msgid "Page"
 msgstr ""
 
@@ -3714,7 +3726,7 @@ msgstr ""
 msgid "Paired with a USB receiver"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:630
+#: settings-qt/qml/pages/DevicesPage.qml:631
 msgid "Pairing and unpairing stay with Logi Options+ or Solaar: JuhRadial only reads the receivers."
 msgstr ""
 
@@ -3746,11 +3758,11 @@ msgstr ""
 msgid "Paste as plain text"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:187
+#: settings-qt/qml/components/CustomActionEditor.qml:188
 msgid "Paste with"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:196
+#: settings-qt/qml/components/CustomActionEditor.qml:197
 msgid "Pasted through the clipboard, so every keyboard layout gets the exact characters. Automatic uses Ctrl+Shift+V in terminals and Ctrl+V everywhere else."
 msgstr ""
 
@@ -3814,7 +3826,7 @@ msgstr ""
 msgid "Picker"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:396
+#: settings-qt/qml/pages/SettingsPage.qml:408
 msgid "Picks the screenshot tool, file manager and note app for the default slices"
 msgstr ""
 
@@ -3826,7 +3838,7 @@ msgstr ""
 msgid "Picture"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3640
+#: settings-qt/bridge/backend.py:3651
 msgid "Pin saved: {slot} = {x}, {y}"
 msgstr ""
 
@@ -3862,39 +3874,39 @@ msgstr ""
 msgid "Play/Pause"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1893
+#: settings-qt/bridge/backend.py:1899
 msgid "Playback, volume and microphone"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4659
+#: settings-qt/bridge/backend.py:4689
 msgid "Plays the steps again and again, as often as you set."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4658
+#: settings-qt/bridge/backend.py:4688
 msgid "Plays the steps one time."
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:109
+#: settings-qt/qml/components/CustomActionEditor.qml:110
 msgid "Plugin"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:234
+#: settings-qt/qml/components/CustomActionEditor.qml:235
 msgid "Plugin action"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:595 settings-qt/bridge/backend.py:820 settings-qt/bridge/backend.py:820
+#: settings-qt/qml/pages/SettingsPage.qml:607 settings-qt/bridge/backend.py:821 settings-qt/bridge/backend.py:821
 msgid "Plugins"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:58 settings-qt/qml/pages/DevicesPage.qml:336 settings-qt/bridge/backend.py:684
+#: settings-qt/qml/Main.qml:60 settings-qt/qml/pages/DevicesPage.qml:337 settings-qt/bridge/backend.py:684
 msgid "Point & Scroll"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:177 settings-qt/bridge/backend.py:716 settings-qt/bridge/backend.py:717 settings-qt/bridge/backend.py:718
+#: settings-qt/qml/pages/ScrollPage.qml:181 settings-qt/bridge/backend.py:716 settings-qt/bridge/backend.py:717 settings-qt/bridge/backend.py:718
 msgid "Pointer"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:236 settings-qt/bridge/backend.py:718
+#: settings-qt/qml/pages/ScrollPage.qml:240 settings-qt/bridge/backend.py:718
 msgid "Pointer acceleration"
 msgstr ""
 
@@ -3906,11 +3918,11 @@ msgstr ""
 msgid "Pointer speed"
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:159 settings-qt/qml/pages/ScrollPage.qml:196 settings-qt/qml/pages/ScrollPage.qml:207 settings-qt/bridge/backend.py:716
+#: settings-qt/qml/pages/AppsPage.qml:159 settings-qt/qml/pages/ScrollPage.qml:200 settings-qt/qml/pages/ScrollPage.qml:211 settings-qt/bridge/backend.py:716
 msgid "Pointer speed (DPI)"
 msgstr ""
 
-#: settings-qt/qml/pages/GamingPage.qml:322 settings-qt/qml/pages/ScrollPage.qml:222 settings-qt/bridge/backend.py:717
+#: settings-qt/qml/pages/GamingPage.qml:322 settings-qt/qml/pages/ScrollPage.qml:226 settings-qt/bridge/backend.py:717
 msgid "Precision DPI"
 msgstr ""
 
@@ -3922,7 +3934,7 @@ msgstr ""
 msgid "Preset %1"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4351
+#: settings-qt/bridge/backend.py:4381
 msgid "Preset %d"
 msgstr ""
 
@@ -3930,15 +3942,15 @@ msgstr ""
 msgid "Preset name"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:180 settings-qt/qml/components/CustomActionEditor.qml:182
+#: settings-qt/qml/components/CustomActionEditor.qml:181 settings-qt/qml/components/CustomActionEditor.qml:183
 msgid "Press Enter after"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:227 settings-qt/qml/pages/HapticsPage.qml:237 settings-qt/bridge/backend.py:743
+#: settings-qt/qml/pages/HapticsPage.qml:227 settings-qt/qml/pages/HapticsPage.qml:237 settings-qt/bridge/backend.py:744
 msgid "Press force"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:842
+#: settings-qt/qml/pages/DevicesPage.qml:843
 msgid "Press it here"
 msgstr ""
 
@@ -3954,7 +3966,7 @@ msgstr ""
 msgid "Press the keys now, Esc to stop"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:839
+#: settings-qt/qml/pages/DevicesPage.qml:840
 msgid "Press the mouse button here"
 msgstr ""
 
@@ -3986,7 +3998,7 @@ msgstr ""
 msgid "Prev Tab"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:297 settings-qt/bridge/backend.py:745
+#: settings-qt/qml/pages/HapticsPage.qml:297 settings-qt/bridge/backend.py:746
 msgid "Prevent duplicate pulses"
 msgstr ""
 
@@ -4010,7 +4022,7 @@ msgstr ""
 msgid "Previous keypad page"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:204
+#: settings-qt/qml/components/CustomActionEditor.qml:205
 msgid "Previous page"
 msgstr ""
 
@@ -4022,7 +4034,7 @@ msgstr ""
 msgid "Problems"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2186
+#: settings-qt/bridge/backend.py:2192
 msgid "Profile added: {name}"
 msgstr ""
 
@@ -4030,11 +4042,11 @@ msgstr ""
 msgid "Profile for %1 removed"
 msgstr ""
 
-#: settings-qt/qml/pages/DashboardPage.qml:257 settings-qt/qml/pages/DevicesPage.qml:317
+#: settings-qt/qml/pages/DashboardPage.qml:257 settings-qt/qml/pages/DevicesPage.qml:318
 msgid "Profile: %1"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3767
+#: settings-qt/bridge/backend.py:3778
 msgid "Profiles save failed: {error}"
 msgstr ""
 
@@ -4050,7 +4062,7 @@ msgstr ""
 msgid "Prove it"
 msgstr ""
 
-#: settings-qt/qml/pages/GamingPage.qml:343 settings-qt/bridge/backend.py:779
+#: settings-qt/qml/pages/GamingPage.qml:343 settings-qt/bridge/backend.py:780
 msgid "Pulse on preset change"
 msgstr ""
 
@@ -4094,11 +4106,11 @@ msgstr ""
 msgid "Quiet"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:306 settings-qt/bridge/backend.py:746
+#: settings-qt/qml/pages/HapticsPage.qml:306 settings-qt/bridge/backend.py:747
 msgid "Quiet in games"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:315 settings-qt/bridge/backend.py:747
+#: settings-qt/qml/pages/HapticsPage.qml:315 settings-qt/bridge/backend.py:748
 msgid "Quiet in these apps"
 msgstr ""
 
@@ -4106,11 +4118,11 @@ msgstr ""
 msgid "Quiet while this app is in front"
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:242 settings-qt/qml/pages/HapticsPage.qml:204 settings-qt/qml/pages/SettingsPage.qml:58 settings-qt/qml/pages/SettingsPage.qml:556 settings-qt/bridge/backend.py:802 settings-qt/bridge/backend.py:803 settings-qt/bridge/backend.py:804 settings-qt/bridge/backend.py:805 settings-qt/bridge/backend.py:806 settings-qt/bridge/backend.py:807 settings-qt/bridge/backend.py:808 settings-qt/bridge/backend.py:809
+#: settings-qt/qml/pages/AppsPage.qml:242 settings-qt/qml/pages/HapticsPage.qml:204 settings-qt/qml/pages/SettingsPage.qml:58 settings-qt/qml/pages/SettingsPage.qml:568 settings-qt/bridge/backend.py:803 settings-qt/bridge/backend.py:804 settings-qt/bridge/backend.py:805 settings-qt/bridge/backend.py:806 settings-qt/bridge/backend.py:807 settings-qt/bridge/backend.py:808 settings-qt/bridge/backend.py:809 settings-qt/bridge/backend.py:810
 msgid "Radial menu"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:827 settings-qt/qml/pages/DevicesPage.qml:861 settings-qt/bridge/backend.py:771
+#: settings-qt/qml/pages/DevicesPage.qml:828 settings-qt/qml/pages/DevicesPage.qml:862 settings-qt/bridge/backend.py:772
 msgid "Radial menu button"
 msgstr ""
 
@@ -4118,7 +4130,7 @@ msgstr ""
 msgid "Radial menu for %1"
 msgstr ""
 
-#: settings-qt/qml/pages/ThemesPage.qml:237 settings-qt/bridge/backend.py:796 settings-qt/bridge/backend.py:796 settings-qt/bridge/backend.py:797
+#: settings-qt/qml/pages/ThemesPage.qml:237 settings-qt/bridge/backend.py:797 settings-qt/bridge/backend.py:797 settings-qt/bridge/backend.py:798
 msgid "Radial menu look"
 msgstr ""
 
@@ -4126,7 +4138,7 @@ msgstr ""
 msgid "Ratchet"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:245 settings-qt/qml/pages/DevicesPage.qml:246
+#: settings-qt/qml/pages/DevicesPage.qml:246 settings-qt/qml/pages/DevicesPage.qml:247
 msgid "Read the devices again"
 msgstr ""
 
@@ -4146,7 +4158,7 @@ msgstr ""
 msgid "Recap"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:582
+#: settings-qt/qml/pages/DevicesPage.qml:583
 msgid "Receivers"
 msgstr ""
 
@@ -4154,11 +4166,11 @@ msgstr ""
 msgid "Recent"
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:375 settings-qt/bridge/backend.py:756
+#: settings-qt/qml/pages/AppsPage.qml:375 settings-qt/bridge/backend.py:757
 msgid "Recently used"
 msgstr ""
 
-#: settings-qt/qml/pages/MacrosPage.qml:202 settings-qt/qml/pages/MacrosPage.qml:355 settings-qt/bridge/backend.py:749 settings-qt/assets/keypad/profiles.json
+#: settings-qt/qml/pages/MacrosPage.qml:202 settings-qt/qml/pages/MacrosPage.qml:355 settings-qt/bridge/backend.py:750 settings-qt/assets/keypad/profiles.json
 msgid "Record"
 msgstr ""
 
@@ -4166,7 +4178,7 @@ msgstr ""
 msgid "Record a key sequence once, or start from a template."
 msgstr ""
 
-#: settings-qt/qml/pages/MacrosPage.qml:197 settings-qt/bridge/backend.py:749
+#: settings-qt/qml/pages/MacrosPage.qml:197 settings-qt/bridge/backend.py:750
 msgid "Record a macro"
 msgstr ""
 
@@ -4208,11 +4220,11 @@ msgstr ""
 msgid "Redo"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:342 settings-qt/bridge/backend.py:801
+#: settings-qt/qml/pages/SettingsPage.qml:354 settings-qt/bridge/backend.py:802
 msgid "Reduce motion"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:331 settings-qt/bridge/backend.py:800
+#: settings-qt/qml/pages/SettingsPage.qml:343 settings-qt/bridge/backend.py:801
 msgid "Reduce transparency"
 msgstr ""
 
@@ -4264,7 +4276,7 @@ msgstr ""
 msgid "Reopen Tab"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:448
+#: settings-qt/qml/pages/SettingsPage.qml:460
 msgid "Repair"
 msgstr ""
 
@@ -4272,11 +4284,11 @@ msgstr ""
 msgid "Repeat"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4660
+#: settings-qt/bridge/backend.py:4690
 msgid "Repeats while you hold the bound button."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:782
+#: settings-qt/qml/pages/SettingsPage.qml:794
 msgid "Replaces: %1"
 msgstr ""
 
@@ -4284,7 +4296,7 @@ msgstr ""
 msgid "Replay"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:571
+#: settings-qt/qml/pages/SettingsPage.qml:583
 msgid "Report a bug"
 msgstr ""
 
@@ -4296,7 +4308,7 @@ msgstr ""
 msgid "Reproduce"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:729 settings-qt/qml/pages/DevicesPage.qml:765 settings-qt/qml/pages/ScrollPage.qml:180 settings-qt/qml/pages/ScrollPage.qml:263 settings-qt/qml/pages/ScrollPage.qml:462
+#: settings-qt/qml/pages/DevicesPage.qml:730 settings-qt/qml/pages/DevicesPage.qml:766 settings-qt/qml/pages/ScrollPage.qml:184 settings-qt/qml/pages/ScrollPage.qml:267 settings-qt/qml/pages/ScrollPage.qml:466
 msgid "Reset"
 msgstr ""
 
@@ -4316,39 +4328,39 @@ msgstr ""
 msgid "Reset the remap"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:709
+#: settings-qt/qml/pages/SettingsPage.qml:721
 msgid "Resets every setting on these tabs. Macros and app profiles are kept, and Undo brings your settings back."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:550 settings-qt/qml/pages/SettingsPage.qml:560
+#: settings-qt/qml/pages/SettingsPage.qml:562 settings-qt/qml/pages/SettingsPage.qml:572
 msgid "Restart"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:389
+#: settings-qt/qml/pages/SettingsPage.qml:401
 msgid "Restart now"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6084
+#: settings-qt/bridge/backend.py:6114
 msgid "Restarting the background service…"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6102
+#: settings-qt/bridge/backend.py:6132
 msgid "Restarting the radial menu…"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:868
+#: settings-qt/qml/pages/SettingsPage.qml:880
 msgid "Restore"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:194 settings-qt/qml/pages/SettingsPage.qml:708 settings-qt/bridge/backend.py:821
+#: settings-qt/qml/pages/HapticsPage.qml:194 settings-qt/qml/pages/SettingsPage.qml:720 settings-qt/bridge/backend.py:822
 msgid "Restore defaults"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:853
+#: settings-qt/qml/pages/SettingsPage.qml:865
 msgid "Restore defaults?"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:711
+#: settings-qt/qml/pages/SettingsPage.qml:723
 msgid "Restore defaults…"
 msgstr ""
 
@@ -4356,15 +4368,15 @@ msgstr ""
 msgid "Resume"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:223
+#: settings-qt/qml/pages/DevicesPage.qml:224
 msgid "Return to automatic detection"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:354
+#: settings-qt/qml/pages/ScrollPage.qml:358
 msgid "Reverses the wheel: the page moves the way you roll it"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:724 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/art/art.json
+#: settings-qt/qml/pages/DevicesPage.qml:725 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/art/art.json
 msgid "Review"
 msgstr ""
 
@@ -4380,7 +4392,7 @@ msgstr ""
 msgid "Right Click"
 msgstr ""
 
-#: settings-qt/qml/pages/GamingPage.qml:312 settings-qt/qml/pages/GamingPage.qml:321 settings-qt/bridge/backend.py:777
+#: settings-qt/qml/pages/GamingPage.qml:312 settings-qt/qml/pages/GamingPage.qml:321 settings-qt/bridge/backend.py:778
 msgid "Ring button"
 msgstr ""
 
@@ -4396,11 +4408,15 @@ msgstr ""
 msgid "Ring hidden"
 msgstr ""
 
+#: settings-qt/qml/pages/SettingsPage.qml:245 settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr ""
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr ""
 
-#: settings-qt/qml/pages/ButtonsPage.qml:788 settings-qt/qml/pages/SettingsPage.qml:103 settings-qt/qml/pages/ThemesPage.qml:366 settings-qt/bridge/backend.py:710 settings-qt/bridge/backend.py:803
+#: settings-qt/qml/pages/ButtonsPage.qml:788 settings-qt/qml/pages/SettingsPage.qml:103 settings-qt/qml/pages/ThemesPage.qml:366 settings-qt/bridge/backend.py:710 settings-qt/bridge/backend.py:804
 msgid "Ring size"
 msgstr ""
 
@@ -4416,7 +4432,7 @@ msgstr ""
 msgid "Ringing"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:479
+#: settings-qt/qml/pages/ScrollPage.qml:483
 msgid "Rolling forward scrolls left instead of right"
 msgstr ""
 
@@ -4448,15 +4464,15 @@ msgstr ""
 msgid "Run (Ctrl+R)"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:441
+#: settings-qt/qml/pages/SettingsPage.qml:453
 msgid "Run JuhRadial MX automatically when you log in"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:557
+#: settings-qt/qml/pages/SettingsPage.qml:569
 msgid "Running"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:547
+#: settings-qt/qml/pages/SettingsPage.qml:559
 msgid "Running, version %1"
 msgstr ""
 
@@ -4472,7 +4488,7 @@ msgstr ""
 msgid "Runs a plugin action"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:248
+#: settings-qt/qml/components/CustomActionEditor.qml:249
 msgid "Runs through the shell, like a terminal would."
 msgstr ""
 
@@ -4488,11 +4504,11 @@ msgstr ""
 msgid "Sampler"
 msgstr ""
 
-#: settings-qt/qml/components/+nodialogs/FilePicker.qml:72 settings-qt/qml/components/CustomActionEditor.qml:256 settings-qt/qml/components/MacroEditor.qml:434 settings-qt/qml/pages/MacrosPage.qml:302 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
+#: settings-qt/qml/components/+nodialogs/FilePicker.qml:72 settings-qt/qml/components/CustomActionEditor.qml:257 settings-qt/qml/components/MacroEditor.qml:434 settings-qt/qml/pages/MacrosPage.qml:302 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
 msgid "Save"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2378
+#: settings-qt/bridge/backend.py:2384
 msgid "Save failed: {error}"
 msgstr ""
 
@@ -4516,11 +4532,11 @@ msgstr ""
 msgid "Saved"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2997 settings-qt/bridge/backend.py:3033
+#: settings-qt/bridge/backend.py:3003 settings-qt/bridge/backend.py:3039
 msgid "Saved. JuhRadial applies it when its service starts."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2999 settings-qt/bridge/backend.py:3035
+#: settings-qt/bridge/backend.py:3005 settings-qt/bridge/backend.py:3041
 msgid "Saved. The mouse gets it when it wakes up or comes back."
 msgstr ""
 
@@ -4544,7 +4560,7 @@ msgstr ""
 msgid "Scout"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:339 settings-qt/qml/pages/FlowPage.qml:344 settings-qt/bridge/backend.py:785
+#: settings-qt/qml/pages/FlowPage.qml:339 settings-qt/qml/pages/FlowPage.qml:344 settings-qt/bridge/backend.py:786
 msgid "Screen"
 msgstr ""
 
@@ -4572,15 +4588,15 @@ msgstr ""
 msgid "Scroll Right"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:325 settings-qt/qml/pages/ScrollPage.qml:333 settings-qt/bridge/backend.py:721
+#: settings-qt/qml/pages/ScrollPage.qml:329 settings-qt/qml/pages/ScrollPage.qml:337 settings-qt/bridge/backend.py:721
 msgid "Scroll force"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:384 settings-qt/qml/pages/ScrollPage.qml:395 settings-qt/bridge/backend.py:724
+#: settings-qt/qml/pages/ScrollPage.qml:388 settings-qt/qml/pages/ScrollPage.qml:399 settings-qt/bridge/backend.py:724
 msgid "Scroll speed"
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:173 settings-qt/qml/pages/GamingPage.qml:330 settings-qt/qml/pages/ScrollPage.qml:260 settings-qt/bridge/backend.py:719 settings-qt/bridge/backend.py:720 settings-qt/bridge/backend.py:721 settings-qt/bridge/backend.py:722 settings-qt/bridge/backend.py:723 settings-qt/bridge/backend.py:724 settings-qt/bridge/backend.py:778
+#: settings-qt/qml/pages/AppsPage.qml:173 settings-qt/qml/pages/GamingPage.qml:330 settings-qt/qml/pages/ScrollPage.qml:264 settings-qt/bridge/backend.py:719 settings-qt/bridge/backend.py:720 settings-qt/bridge/backend.py:721 settings-qt/bridge/backend.py:722 settings-qt/bridge/backend.py:723 settings-qt/bridge/backend.py:724 settings-qt/bridge/backend.py:779
 msgid "Scroll wheel"
 msgstr ""
 
@@ -4592,7 +4608,7 @@ msgstr ""
 msgid "Scroll wheel settings reset"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:373
+#: settings-qt/qml/pages/ScrollPage.qml:377
 msgid "Scrolls in fine steps instead of whole lines, in apps that support it"
 msgstr ""
 
@@ -4600,15 +4616,15 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: settings-qt/qml/components/ActionPicker.qml:98
+#: settings-qt/qml/components/ActionPicker.qml:99
 msgid "Search actions"
 msgstr ""
 
-#: settings-qt/qml/components/ActionPicker.qml:93
+#: settings-qt/qml/components/ActionPicker.qml:94
 msgid "Search actions…"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:110
+#: settings-qt/qml/Main.qml:112
 msgid "Search all settings"
 msgstr ""
 
@@ -4616,15 +4632,15 @@ msgstr ""
 msgid "Search all settings…"
 msgstr ""
 
-#: settings-qt/qml/components/AppPicker.qml:65
+#: settings-qt/qml/components/AppPicker.qml:67
 msgid "Search applications…"
 msgstr ""
 
-#: settings-qt/qml/components/KeypadArtPicker.qml:82
+#: settings-qt/qml/components/KeypadArtPicker.qml:83
 msgid "Search art"
 msgstr ""
 
-#: settings-qt/qml/components/KeypadArtPicker.qml:77
+#: settings-qt/qml/components/KeypadArtPicker.qml:78
 msgid "Search art…"
 msgstr ""
 
@@ -4640,7 +4656,7 @@ msgstr ""
 msgid "Security"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:517
+#: settings-qt/qml/pages/SettingsPage.qml:529
 msgid "See what a backup holds before it replaces anything. The current files are kept, and Undo puts them back"
 msgstr ""
 
@@ -4664,11 +4680,11 @@ msgstr ""
 msgid "Send cursor now"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:181
+#: settings-qt/qml/components/CustomActionEditor.qml:182
 msgid "Sends it right away, like a chat message or a command"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:697
+#: settings-qt/qml/pages/DevicesPage.qml:698
 msgid "Sense Panel"
 msgstr ""
 
@@ -4688,7 +4704,7 @@ msgstr ""
 msgid "Session"
 msgstr ""
 
-#: settings-qt/qml/components/DpiControl.qml:131
+#: settings-qt/qml/components/DpiControl.qml:133
 msgid "Set %1 DPI"
 msgstr ""
 
@@ -4696,27 +4712,27 @@ msgstr ""
 msgid "Set up your Mac"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:453
+#: settings-qt/qml/pages/DevicesPage.qml:454
 msgid "Set with the keyboard's brightness keys; the light sensor takes over again later"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:67 settings-qt/qml/Main.qml:112 settings-qt/bridge/keypad.py:282 settings-qt/bridge/backend.py:687
+#: settings-qt/qml/Main.qml:69 settings-qt/qml/Main.qml:114 settings-qt/bridge/keypad.py:282 settings-qt/bridge/backend.py:687
 msgid "Settings"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:802
+#: settings-qt/qml/pages/SettingsPage.qml:814
 msgid "Settings imported"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5235
+#: settings-qt/bridge/backend.py:5265
 msgid "Settings imported. The previous files are kept as .bak"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:716 settings-qt/bridge/backend.py:769
+#: settings-qt/qml/pages/DevicesPage.qml:717 settings-qt/bridge/backend.py:770
 msgid "Settings only for this mouse"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:873
+#: settings-qt/qml/pages/SettingsPage.qml:885
 msgid "Settings restored to defaults"
 msgstr ""
 
@@ -4736,7 +4752,7 @@ msgstr ""
 msgid "Share"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:423 settings-qt/qml/pages/FlowPage.qml:429 settings-qt/bridge/backend.py:789
+#: settings-qt/qml/pages/FlowPage.qml:423 settings-qt/qml/pages/FlowPage.qml:429 settings-qt/bridge/backend.py:790
 msgid "Share clipboard"
 msgstr ""
 
@@ -4756,7 +4772,7 @@ msgstr ""
 msgid "Ship"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:107 settings-qt/qml/components/KeyRecorder.qml:46 settings-qt/qml/components/SliceEditor.qml:158
+#: settings-qt/qml/components/CustomActionEditor.qml:108 settings-qt/qml/components/KeyRecorder.qml:46 settings-qt/qml/components/SliceEditor.qml:158
 msgid "Shortcut"
 msgstr ""
 
@@ -4792,7 +4808,7 @@ msgstr ""
 msgid "Show on screen"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:436 settings-qt/qml/pages/FlowPage.qml:440 settings-qt/bridge/backend.py:790
+#: settings-qt/qml/pages/FlowPage.qml:436 settings-qt/qml/pages/FlowPage.qml:440 settings-qt/bridge/backend.py:791
 msgid "Show the edge glow"
 msgstr ""
 
@@ -4800,7 +4816,7 @@ msgstr ""
 msgid "Show the mouse"
 msgstr ""
 
-#: settings-qt/qml/pages/GamingPage.qml:303 settings-qt/bridge/backend.py:776
+#: settings-qt/qml/pages/GamingPage.qml:303 settings-qt/bridge/backend.py:777
 msgid "Show the radial menu"
 msgstr ""
 
@@ -4808,11 +4824,11 @@ msgstr ""
 msgid "Show this page for all apps"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:459 settings-qt/bridge/backend.py:817
+#: settings-qt/qml/pages/SettingsPage.qml:471 settings-qt/bridge/backend.py:818
 msgid "Show tray icon"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2230
+#: settings-qt/bridge/backend.py:2236
 msgid "Shown while no app below is in front"
 msgstr ""
 
@@ -4820,7 +4836,7 @@ msgstr ""
 msgid "Shuffle"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3491
+#: settings-qt/bridge/backend.py:3502
 msgid "Side button"
 msgstr ""
 
@@ -4832,11 +4848,11 @@ msgstr ""
 msgid "Sidebar"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:383
+#: settings-qt/qml/Main.qml:385
 msgid "Simplified"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:389 settings-qt/qml/pages/SettingsPage.qml:237 settings-qt/bridge/backend.py:808
+#: settings-qt/qml/Main.qml:391 settings-qt/qml/pages/SettingsPage.qml:237 settings-qt/bridge/backend.py:809
 msgid "Simplified wheel"
 msgstr ""
 
@@ -4868,23 +4884,23 @@ msgstr ""
 msgid "Slice 6 (%1) becomes a submenu of your computers"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:419 settings-qt/bridge/backend.py:732
+#: settings-qt/bridge/backend.py:419 settings-qt/bridge/backend.py:733
 msgid "Slice change"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:285 settings-qt/qml/pages/HapticsPage.qml:289 settings-qt/bridge/backend.py:744
+#: settings-qt/qml/pages/HapticsPage.qml:285 settings-qt/qml/pages/HapticsPage.qml:289 settings-qt/bridge/backend.py:745
 msgid "Slice tick rate"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3655
+#: settings-qt/bridge/backend.py:3666
 msgid "Slice {n}"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:617
+#: settings-qt/qml/pages/DevicesPage.qml:618
 msgid "Slot %1"
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:48 settings-qt/qml/pages/AppsPage.qml:182 settings-qt/qml/pages/DashboardPage.qml:70 settings-qt/qml/pages/DashboardPage.qml:412 settings-qt/qml/pages/DevicesPage.qml:695 settings-qt/assets/keypad/profiles.json
+#: settings-qt/qml/pages/AppsPage.qml:48 settings-qt/qml/pages/AppsPage.qml:182 settings-qt/qml/pages/DashboardPage.qml:70 settings-qt/qml/pages/DashboardPage.qml:412 settings-qt/qml/pages/DevicesPage.qml:696 settings-qt/assets/keypad/profiles.json
 msgid "SmartShift"
 msgstr ""
 
@@ -4892,7 +4908,7 @@ msgstr ""
 msgid "SmartShift in this app"
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:193 settings-qt/qml/pages/ScrollPage.qml:290 settings-qt/qml/pages/ScrollPage.qml:306 settings-qt/bridge/backend.py:720
+#: settings-qt/qml/pages/AppsPage.qml:193 settings-qt/qml/pages/ScrollPage.qml:294 settings-qt/qml/pages/ScrollPage.qml:310 settings-qt/bridge/backend.py:720
 msgid "SmartShift threshold"
 msgstr ""
 
@@ -4904,7 +4920,7 @@ msgstr ""
 msgid "Smooth"
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:204 settings-qt/qml/pages/ScrollPage.qml:371 settings-qt/bridge/backend.py:723
+#: settings-qt/qml/pages/AppsPage.qml:204 settings-qt/qml/pages/ScrollPage.qml:375 settings-qt/bridge/backend.py:723
 msgid "Smooth scrolling"
 msgstr ""
 
@@ -4924,11 +4940,11 @@ msgstr ""
 msgid "Solarized Light"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:333
+#: settings-qt/qml/pages/SettingsPage.qml:345
 msgid "Solid cards instead of frosted glass. Easier to read, lighter on the GPU."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1895
+#: settings-qt/bridge/backend.py:1901
 msgid "Sound controls; choose your app's camera, share and leave shortcuts"
 msgstr ""
 
@@ -4940,7 +4956,7 @@ msgstr ""
 msgid "Special key"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:489 settings-qt/bridge/backend.py:727
+#: settings-qt/qml/pages/ScrollPage.qml:493 settings-qt/bridge/backend.py:727
 msgid "Speed"
 msgstr ""
 
@@ -4968,11 +4984,11 @@ msgstr ""
 msgid "Square"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:550 settings-qt/qml/pages/SettingsPage.qml:560
+#: settings-qt/qml/pages/SettingsPage.qml:562 settings-qt/qml/pages/SettingsPage.qml:572
 msgid "Start"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:440 settings-qt/bridge/backend.py:816
+#: settings-qt/qml/pages/SettingsPage.qml:452 settings-qt/bridge/backend.py:817
 msgid "Start at login"
 msgstr ""
 
@@ -4980,7 +4996,7 @@ msgstr ""
 msgid "Start from"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:752
+#: settings-qt/bridge/backend.py:753
 msgid "Start from a template"
 msgstr ""
 
@@ -4992,7 +5008,7 @@ msgstr ""
 msgid "Start service"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4433
+#: settings-qt/bridge/backend.py:4463
 msgid "Start the JuhRadial MX service to record a macro."
 msgstr ""
 
@@ -5000,7 +5016,7 @@ msgstr ""
 msgid "Start the background service to control this mouse."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:198
+#: settings-qt/qml/pages/DevicesPage.qml:199
 msgid "Start the service"
 msgstr ""
 
@@ -5008,11 +5024,11 @@ msgstr ""
 msgid "Starting…"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6129
+#: settings-qt/bridge/backend.py:6159
 msgid "Starts at login with {path}"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:435 settings-qt/bridge/backend.py:810 settings-qt/bridge/backend.py:816 settings-qt/bridge/backend.py:817
+#: settings-qt/qml/pages/SettingsPage.qml:447 settings-qt/bridge/backend.py:811 settings-qt/bridge/backend.py:817 settings-qt/bridge/backend.py:818
 msgid "Startup"
 msgstr ""
 
@@ -5028,7 +5044,7 @@ msgstr ""
 msgid "Status not available yet"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:482 settings-qt/bridge/backend.py:766
+#: settings-qt/qml/pages/DevicesPage.qml:483 settings-qt/bridge/backend.py:767
 msgid "Stay on for"
 msgstr ""
 
@@ -5040,7 +5056,7 @@ msgstr ""
 msgid "Steps"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:491
+#: settings-qt/qml/pages/ScrollPage.qml:495
 msgid "Steps per notch"
 msgstr ""
 
@@ -5056,7 +5072,7 @@ msgstr ""
 msgid "Stream"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:141 settings-qt/qml/pages/HapticsPage.qml:147 settings-qt/bridge/backend.py:729
+#: settings-qt/qml/pages/HapticsPage.qml:141 settings-qt/qml/pages/HapticsPage.qml:147 settings-qt/bridge/backend.py:730
 msgid "Strength"
 msgstr ""
 
@@ -5064,7 +5080,7 @@ msgstr ""
 msgid "Strong alert"
 msgstr ""
 
-#: settings-qt/qml/pages/HapticsPage.qml:156 settings-qt/qml/pages/HapticsPage.qml:170 settings-qt/bridge/backend.py:730
+#: settings-qt/qml/pages/HapticsPage.qml:156 settings-qt/qml/pages/HapticsPage.qml:170 settings-qt/bridge/backend.py:731
 msgid "Style"
 msgstr ""
 
@@ -5080,15 +5096,15 @@ msgstr ""
 msgid "Subtle"
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:393 settings-qt/bridge/backend.py:815
+#: settings-qt/qml/pages/AppsPage.qml:393 settings-qt/bridge/backend.py:816
 msgid "Suggest profiles for new apps"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:304
+#: settings-qt/qml/Main.qml:306
 msgid "Support"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:311
+#: settings-qt/qml/Main.qml:313
 msgid "Support JuhRadial MX"
 msgstr ""
 
@@ -5100,7 +5116,7 @@ msgstr ""
 msgid "Swap"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:480
+#: settings-qt/qml/pages/ScrollPage.qml:484
 msgid "Swaps up and down for Volume and Zoom"
 msgstr ""
 
@@ -5152,11 +5168,11 @@ msgstr ""
 msgid "System"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6148
+#: settings-qt/bridge/backend.py:6178
 msgid "System default"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6047
+#: settings-qt/bridge/backend.py:6077
 msgid "System information copied"
 msgstr ""
 
@@ -5208,7 +5224,7 @@ msgstr ""
 msgid "Temp chat"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1914
+#: settings-qt/bridge/backend.py:1920
 msgid "Template added. Keys for missing apps stay unassigned."
 msgstr ""
 
@@ -5236,11 +5252,11 @@ msgstr ""
 msgid "Tests"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:110 settings-qt/qml/components/MacroEditor.qml:326 settings-qt/assets/keypad/profiles.json
+#: settings-qt/qml/components/CustomActionEditor.qml:111 settings-qt/qml/components/MacroEditor.qml:326 settings-qt/assets/keypad/profiles.json
 msgid "Text"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2094
+#: settings-qt/bridge/backend.py:2100
 msgid "Text keys come with Press Enter after turned off and without line breaks, so a pack cannot run a line in a terminal."
 msgstr ""
 
@@ -5248,7 +5264,7 @@ msgstr ""
 msgid "Text only, and only with computers you approved"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:172
+#: settings-qt/qml/components/CustomActionEditor.qml:173
 msgid "Text to paste"
 msgstr ""
 
@@ -5256,15 +5272,15 @@ msgstr ""
 msgid "Text to type"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:173
+#: settings-qt/qml/components/CustomActionEditor.qml:174
 msgid "Text, a prompt or a /command"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5577
+#: settings-qt/bridge/backend.py:5607
 msgid "That custom action cannot run: check the shortcut, link or command."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4708
+#: settings-qt/bridge/backend.py:4738
 msgid "That file is not a JuhRadial MX macro."
 msgstr ""
 
@@ -5276,7 +5292,7 @@ msgstr ""
 msgid "The JuhRadial MX service is not running. Changes are saved and apply when it starts."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:194 settings-qt/bridge/backend.py:4022
+#: settings-qt/qml/pages/DevicesPage.qml:195 settings-qt/bridge/backend.py:4033
 msgid "The JuhRadial service is not running"
 msgstr ""
 
@@ -5284,7 +5300,7 @@ msgstr ""
 msgid "The JuhRadial service is not running. Changes are saved and applied when it starts."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:814
+#: settings-qt/qml/pages/DevicesPage.qml:815
 msgid "The Logitech tabs disappear until you turn this off again, and the radial menu opens with the button you pick below."
 msgstr ""
 
@@ -5296,7 +5312,7 @@ msgstr ""
 msgid "The background service is not running"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2728
+#: settings-qt/bridge/backend.py:2734
 msgid "The background service is not running."
 msgstr ""
 
@@ -5304,11 +5320,11 @@ msgstr ""
 msgid "The battery drops to the alert level set on Devices"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4661
+#: settings-qt/bridge/backend.py:4691
 msgid "The bound button starts it, the next press stops it."
 msgstr ""
 
-#: settings-qt/qml/components/AppPicker.qml:136
+#: settings-qt/qml/components/AppPicker.qml:138
 msgid "The desktop menu database is empty or unreadable."
 msgstr ""
 
@@ -5320,19 +5336,19 @@ msgstr ""
 msgid "The first time you use an app without a profile, Settings offers one. Each app is asked about once"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2903
+#: settings-qt/bridge/backend.py:2909
 msgid "The keyboard"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3598
+#: settings-qt/bridge/backend.py:3609
 msgid "The keyboard did not answer. Press a key to wake it, then try again."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:511
+#: settings-qt/qml/pages/DevicesPage.qml:512
 msgid "The keyboard is asleep. Press any key, then Check again above to read its backlight."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:1692
+#: settings-qt/bridge/backend.py:1698
 msgid "The keypad configuration was not saved"
 msgstr ""
 
@@ -5344,15 +5360,15 @@ msgstr ""
 msgid "The keys go dark and do nothing until you unlock"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:213
+#: settings-qt/qml/components/CustomActionEditor.qml:214
 msgid "The keys stay down as long as you hold the button (push to talk)"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6123
+#: settings-qt/bridge/backend.py:6153
 msgid "The login entry is missing."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:6128
+#: settings-qt/bridge/backend.py:6158
 msgid "The login entry points at a program that is gone."
 msgstr ""
 
@@ -5360,7 +5376,7 @@ msgstr ""
 msgid "The look of the ring. Separate from the app theme: your eight actions never move."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4411
+#: settings-qt/bridge/backend.py:4441
 msgid "The macro could not be saved. Is the JuhRadial MX service running?"
 msgstr ""
 
@@ -5368,11 +5384,11 @@ msgstr ""
 msgid "The mouse comes back from another computer"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3002 settings-qt/bridge/backend.py:3040
+#: settings-qt/bridge/backend.py:3008 settings-qt/bridge/backend.py:3046
 msgid "The mouse did not accept this change."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4238
+#: settings-qt/bridge/backend.py:4268
 msgid "The mouse did not switch. Is it awake, and is that computer paired?"
 msgstr ""
 
@@ -5406,7 +5422,7 @@ msgstr ""
 msgid "The mouse was busy. Try again"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:383
+#: settings-qt/qml/pages/SettingsPage.qml:395
 msgid "The new language is used after a restart."
 msgstr ""
 
@@ -5414,11 +5430,11 @@ msgstr ""
 msgid "The other computer's channel"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2012
+#: settings-qt/bridge/backend.py:2018
 msgid "The pack contains an unsafe path"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2022 settings-qt/bridge/backend.py:2082
+#: settings-qt/bridge/backend.py:2028 settings-qt/bridge/backend.py:2088
 msgid "The pack has no pages to add"
 msgstr ""
 
@@ -5438,15 +5454,15 @@ msgstr ""
 msgid "The radial menu appears"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2730
+#: settings-qt/bridge/backend.py:2736
 msgid "The radial menu is not running."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2632
+#: settings-qt/bridge/backend.py:2638
 msgid "The ring is not running, or Flow is off. Start JuhRadial MX and turn Flow on."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2639
+#: settings-qt/bridge/backend.py:2645
 msgid "The ring is not running. Start JuhRadial MX to identify screens."
 msgstr ""
 
@@ -5462,11 +5478,11 @@ msgstr ""
 msgid "The same ring as everywhere"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2736
+#: settings-qt/bridge/backend.py:2742
 msgid "The service cannot reach the mouse. Check that your user is in the input group."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2733
+#: settings-qt/bridge/backend.py:2739
 msgid "The service is {daemon} and this app is {app}: reinstall so they match."
 msgstr ""
 
@@ -5474,15 +5490,15 @@ msgstr ""
 msgid "The shortest time between two slice pulses when you sweep across the ring"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:460
+#: settings-qt/qml/pages/ScrollPage.qml:464
 msgid "The side wheel under your thumb"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:416
+#: settings-qt/qml/pages/SettingsPage.qml:428
 msgid "The slices already match %1"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:214
+#: settings-qt/qml/pages/ScrollPage.qml:218
 msgid "The stops are where a button set to DPI cycle goes next."
 msgstr ""
 
@@ -5494,7 +5510,7 @@ msgstr ""
 msgid "The system file dialog is not installed, so type the full path of the file."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:280 settings-qt/bridge/backend.py:799
+#: settings-qt/qml/pages/SettingsPage.qml:292 settings-qt/bridge/backend.py:800
 msgid "Theme"
 msgstr ""
 
@@ -5502,11 +5518,11 @@ msgstr ""
 msgid "Theme: %1"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:66 settings-qt/bridge/backend.py:687
+#: settings-qt/qml/Main.qml:68 settings-qt/bridge/backend.py:687
 msgid "Themes"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3868
+#: settings-qt/bridge/backend.py:3879
 msgid "There is already a profile for {app}"
 msgstr ""
 
@@ -5518,11 +5534,11 @@ msgstr ""
 msgid "Thinking"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:334
+#: settings-qt/qml/pages/SettingsPage.qml:346
 msgid "This Qt has no blur effect, so the cards are already solid."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:676
+#: settings-qt/qml/pages/DevicesPage.qml:677
 msgid "This app"
 msgstr ""
 
@@ -5538,35 +5554,35 @@ msgstr ""
 msgid "This computer"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:352 settings-qt/qml/pages/FlowPage.qml:358 settings-qt/bridge/backend.py:786
+#: settings-qt/qml/pages/FlowPage.qml:352 settings-qt/qml/pages/FlowPage.qml:358 settings-qt/bridge/backend.py:787
 msgid "This computer's channel"
 msgstr ""
 
-#: settings-qt/qml/pages/EasySwitchPage.qml:181 settings-qt/qml/pages/EasySwitchPage.qml:185 settings-qt/bridge/backend.py:759
+#: settings-qt/qml/pages/EasySwitchPage.qml:181 settings-qt/qml/pages/EasySwitchPage.qml:185 settings-qt/bridge/backend.py:760
 msgid "This computer's name"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5203
+#: settings-qt/bridge/backend.py:5233
 msgid "This is not a JuhRadial MX backup."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:621
+#: settings-qt/qml/pages/DevicesPage.qml:622
 msgid "This keyboard"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:117
+#: settings-qt/qml/Main.qml:119
 msgid "This list"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:621
+#: settings-qt/qml/pages/DevicesPage.qml:622
 msgid "This mouse"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4820
+#: settings-qt/bridge/backend.py:4850
 msgid "This mouse follows your global settings again"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:199
+#: settings-qt/qml/pages/ScrollPage.qml:203
 msgid "This mouse has a fixed DPI"
 msgstr ""
 
@@ -5574,11 +5590,11 @@ msgstr ""
 msgid "This mouse has no haptic motor"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:372
+#: settings-qt/qml/pages/ScrollPage.qml:376
 msgid "This mouse has no high-resolution wheel"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:217
+#: settings-qt/qml/pages/DevicesPage.qml:218
 msgid "This mouse is not a supported Logitech model, so it runs as a standard mouse."
 msgstr ""
 
@@ -5586,15 +5602,15 @@ msgstr ""
 msgid "This mouse is running in generic mode, which has no computer slots."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:760
+#: settings-qt/qml/pages/DevicesPage.qml:761
 msgid "This mouse loses its own settings and uses your global ones."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5413
+#: settings-qt/bridge/backend.py:5443
 msgid "This mouse only"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:353
+#: settings-qt/qml/pages/ScrollPage.qml:357
 msgid "This mouse's wheel cannot be reversed here"
 msgstr ""
 
@@ -5614,11 +5630,11 @@ msgstr ""
 msgid "Thumb button"
 msgstr ""
 
-#: settings-qt/qml/pages/AppsPage.qml:50 settings-qt/qml/pages/AppsPage.qml:223 settings-qt/qml/pages/ButtonsPage.qml:79 settings-qt/qml/pages/ButtonsPage.qml:92 settings-qt/qml/pages/ButtonsPage.qml:102 settings-qt/qml/pages/DevicesPage.qml:696 settings-qt/qml/pages/ScrollPage.qml:459 settings-qt/bridge/backend.py:705 settings-qt/bridge/backend.py:725 settings-qt/bridge/backend.py:726 settings-qt/bridge/backend.py:727
+#: settings-qt/qml/pages/AppsPage.qml:50 settings-qt/qml/pages/AppsPage.qml:223 settings-qt/qml/pages/ButtonsPage.qml:79 settings-qt/qml/pages/ButtonsPage.qml:92 settings-qt/qml/pages/ButtonsPage.qml:102 settings-qt/qml/pages/DevicesPage.qml:697 settings-qt/qml/pages/ScrollPage.qml:463 settings-qt/bridge/backend.py:705 settings-qt/bridge/backend.py:725 settings-qt/bridge/backend.py:726 settings-qt/bridge/backend.py:727 settings-qt/bridge/backend.py:728
 msgid "Thumb wheel"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:470
+#: settings-qt/qml/pages/ScrollPage.qml:474
 msgid "Thumb wheel action"
 msgstr ""
 
@@ -5630,7 +5646,7 @@ msgstr ""
 msgid "Thumb wheel for %1"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:88
+#: settings-qt/qml/pages/ScrollPage.qml:90
 msgid "Thumb wheel settings reset"
 msgstr ""
 
@@ -5674,27 +5690,31 @@ msgstr ""
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr ""
 
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr ""
+
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:536 settings-qt/bridge/backend.py:811 settings-qt/bridge/backend.py:811
+#: settings-qt/qml/pages/SettingsPage.qml:548 settings-qt/bridge/backend.py:812 settings-qt/bridge/backend.py:812
 msgid "Troubleshooting"
 msgstr ""
 
-#: settings-qt/qml/components/AppPicker.qml:137
+#: settings-qt/qml/components/AppPicker.qml:139
 msgid "Try another name, or the command it runs."
 msgstr ""
 
-#: settings-qt/qml/components/ActionPicker.qml:205 settings-qt/qml/components/KeypadArtPicker.qml:144
+#: settings-qt/qml/components/ActionPicker.qml:206 settings-qt/qml/components/KeypadArtPicker.qml:145
 msgid "Try another word."
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:537
+#: settings-qt/qml/pages/ScrollPage.qml:555
 msgid "Try it: roll the thumb wheel here"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:440
+#: settings-qt/qml/pages/ScrollPage.qml:444
 msgid "Try it: scroll here"
 msgstr ""
 
@@ -5702,15 +5722,15 @@ msgstr ""
 msgid "Try now"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:413
+#: settings-qt/qml/pages/ScrollPage.qml:417
 msgid "Try scrolling here"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:510
+#: settings-qt/qml/pages/ScrollPage.qml:528
 msgid "Try the thumb wheel here"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2689
+#: settings-qt/bridge/backend.py:2695
 msgid "Trying this profile for a minute: use the mouse and the ring now."
 msgstr ""
 
@@ -5722,15 +5742,15 @@ msgstr ""
 msgid "Turn it on here, from the tray menu, with a button set to Gaming mode, or automatically below."
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:397
+#: settings-qt/qml/pages/DevicesPage.qml:398
 msgid "Turn on"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:559
+#: settings-qt/qml/pages/DevicesPage.qml:560
 msgid "Turn on MX Keys S support first"
 msgstr ""
 
-#: settings-qt/qml/pages/GamingPage.qml:137 settings-qt/bridge/backend.py:774 settings-qt/bridge/backend.py:775
+#: settings-qt/qml/pages/GamingPage.qml:137 settings-qt/bridge/backend.py:775 settings-qt/bridge/backend.py:776
 msgid "Turn on automatically"
 msgstr ""
 
@@ -5750,7 +5770,7 @@ msgstr ""
 msgid "Two states"
 msgstr ""
 
-#: settings-qt/qml/components/DpiControl.qml:82
+#: settings-qt/qml/components/DpiControl.qml:84
 msgid "Type a DPI, then press Enter"
 msgstr ""
 
@@ -5794,11 +5814,11 @@ msgstr ""
 msgid "Underline"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:22 settings-qt/bridge/backend.py:147 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
+#: settings-qt/qml/Main.qml:24 settings-qt/bridge/backend.py:147 settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json settings-qt/assets/keypad/profiles.json
 msgid "Undo"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4758
+#: settings-qt/bridge/backend.py:4788
 msgid "Undo failed: {error}"
 msgstr ""
 
@@ -5810,11 +5830,11 @@ msgstr ""
 msgid "Unifying receiver"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:603
+#: settings-qt/qml/pages/DevicesPage.qml:604
 msgid "Unifying receiver %1"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:660 settings-qt/qml/pages/DevicesPage.qml:665
+#: settings-qt/qml/pages/DevicesPage.qml:661 settings-qt/qml/pages/DevicesPage.qml:666
 msgid "Unit ID"
 msgstr ""
 
@@ -5872,23 +5892,23 @@ msgstr ""
 msgid "Usage"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:819
+#: settings-qt/qml/pages/DevicesPage.qml:820
 msgid "Use generic mode"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:817
+#: settings-qt/qml/pages/SettingsPage.qml:829
 msgid "Use the %1 apps?"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:365
+#: settings-qt/qml/pages/ScrollPage.qml:369
 msgid "Use the desktop's setting"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:447 settings-qt/qml/pages/FlowPage.qml:451 settings-qt/bridge/backend.py:791
+#: settings-qt/qml/pages/FlowPage.qml:447 settings-qt/qml/pages/FlowPage.qml:451 settings-qt/bridge/backend.py:792
 msgid "Use the whole edge"
 msgstr ""
 
-#: settings-qt/qml/Main.qml:400 settings-qt/qml/pages/DevicesPage.qml:791
+#: settings-qt/qml/Main.qml:402 settings-qt/qml/pages/DevicesPage.qml:792
 msgid "Use this mouse as a standard mouse. Easy-Switch, Haptics, Gaming and Flow are hidden"
 msgstr ""
 
@@ -5896,11 +5916,11 @@ msgstr ""
 msgid "Used %1 min"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:490
+#: settings-qt/qml/pages/ScrollPage.qml:494 settings-qt/qml/pages/ScrollPage.qml:508
 msgid "Used by Volume and Zoom"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:292
+#: settings-qt/qml/pages/ScrollPage.qml:296
 msgid "Used in SmartShift mode only"
 msgstr ""
 
@@ -5916,11 +5936,11 @@ msgstr ""
 msgid "VS Code"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5783
+#: settings-qt/bridge/backend.py:5813
 msgid "Version {version} is available."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:648
+#: settings-qt/qml/pages/SettingsPage.qml:660
 msgid "Versions, links and credits"
 msgstr ""
 
@@ -5980,7 +6000,7 @@ msgstr ""
 msgid "Waiting for your approval"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:316
+#: settings-qt/qml/pages/SettingsPage.qml:328
 msgid "Wallpapers and wheel skins in Themes"
 msgstr ""
 
@@ -5988,7 +6008,7 @@ msgstr ""
 msgid "Wants to use Flow with this computer%1. Code %2"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:535 settings-qt/qml/pages/DevicesPage.qml:539 settings-qt/bridge/backend.py:767
+#: settings-qt/qml/pages/DevicesPage.qml:536 settings-qt/qml/pages/DevicesPage.qml:540 settings-qt/bridge/backend.py:768
 msgid "Warn me at"
 msgstr ""
 
@@ -6004,11 +6024,11 @@ msgstr ""
 msgid "Website"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:99
+#: settings-qt/qml/components/CustomActionEditor.qml:100
 msgid "What %1 does when you press it"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:583
+#: settings-qt/qml/pages/DevicesPage.qml:584
 msgid "What each Logitech USB receiver has paired, read from the receiver itself"
 msgstr ""
 
@@ -6016,11 +6036,11 @@ msgstr ""
 msgid "What pulses, and how each one feels. Rest on a pattern in the list to feel it"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:467
+#: settings-qt/qml/pages/ScrollPage.qml:471
 msgid "What rolling the thumb wheel does"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:648
+#: settings-qt/qml/pages/DevicesPage.qml:649
 msgid "What to include when you report a problem"
 msgstr ""
 
@@ -6028,11 +6048,11 @@ msgstr ""
 msgid "What's new"
 msgstr ""
 
-#: settings-qt/qml/pages/ButtonsPage.qml:75 settings-qt/qml/pages/ButtonsPage.qml:87 settings-qt/qml/pages/ButtonsPage.qml:98 settings-qt/bridge/backend.py:4668 settings-qt/bridge/backend.py:701
+#: settings-qt/qml/pages/ButtonsPage.qml:75 settings-qt/qml/pages/ButtonsPage.qml:87 settings-qt/qml/pages/ButtonsPage.qml:98 settings-qt/bridge/backend.py:4698 settings-qt/bridge/backend.py:701
 msgid "Wheel click"
 msgstr ""
 
-#: settings-qt/qml/pages/DashboardPage.qml:416 settings-qt/qml/pages/ScrollPage.qml:268 settings-qt/qml/pages/ScrollPage.qml:279 settings-qt/bridge/backend.py:719
+#: settings-qt/qml/pages/DashboardPage.qml:416 settings-qt/qml/pages/ScrollPage.qml:272 settings-qt/qml/pages/ScrollPage.qml:283 settings-qt/bridge/backend.py:719
 msgid "Wheel mode"
 msgstr ""
 
@@ -6048,19 +6068,19 @@ msgstr ""
 msgid "Wheel skin changed"
 msgstr ""
 
-#: settings-qt/qml/pages/GamingPage.qml:143 settings-qt/bridge/backend.py:774
+#: settings-qt/qml/pages/GamingPage.qml:143 settings-qt/bridge/backend.py:775
 msgid "When Feral GameMode runs a game"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:536
+#: settings-qt/qml/pages/DevicesPage.qml:537
 msgid "When a device on battery drops to this level"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:460
+#: settings-qt/qml/pages/SettingsPage.qml:472
 msgid "When hidden, open Settings from your app launcher. Notifications still appear."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:536
+#: settings-qt/qml/pages/SettingsPage.qml:548
 msgid "When something does not respond"
 msgstr ""
 
@@ -6068,11 +6088,11 @@ msgstr ""
 msgid "When the mouse switches, your MX Keys follows to the same computer, matched by name, and the keyboard's Easy-Switch keys take the mouse along. An asleep keyboard follows when you next touch it"
 msgstr ""
 
-#: settings-qt/qml/pages/GamingPage.qml:155 settings-qt/bridge/backend.py:775
+#: settings-qt/qml/pages/GamingPage.qml:155 settings-qt/bridge/backend.py:776
 msgid "When these apps are in front"
 msgstr ""
 
-#: settings-qt/qml/pages/FlowPage.qml:292 settings-qt/bridge/backend.py:784
+#: settings-qt/qml/pages/FlowPage.qml:292 settings-qt/bridge/backend.py:785
 msgid "Where is the other computer"
 msgstr ""
 
@@ -6080,19 +6100,19 @@ msgstr ""
 msgid "Which app is this profile for?"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:828
+#: settings-qt/qml/pages/DevicesPage.qml:829
 msgid "Which button opens the radial menu on this mouse. Press it on the box, or pick it."
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:223
+#: settings-qt/qml/pages/ScrollPage.qml:227
 msgid "While a button set to Precision DPI is held"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4660
+#: settings-qt/bridge/backend.py:4690
 msgid "While held"
 msgstr ""
 
-#: settings-qt/qml/pages/DevicesPage.qml:496
+#: settings-qt/qml/pages/DevicesPage.qml:497
 msgid "While the keyboard charges over USB"
 msgstr ""
 
@@ -6104,7 +6124,7 @@ msgstr ""
 msgid "Whisper"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:275 settings-qt/bridge/backend.py:799 settings-qt/bridge/backend.py:800 settings-qt/bridge/backend.py:801
+#: settings-qt/qml/pages/SettingsPage.qml:287 settings-qt/bridge/backend.py:800 settings-qt/bridge/backend.py:801 settings-qt/bridge/backend.py:802
 msgid "Window"
 msgstr ""
 
@@ -6140,7 +6160,7 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5785
+#: settings-qt/bridge/backend.py:5815
 msgid "You have the latest version."
 msgstr ""
 
@@ -6156,7 +6176,7 @@ msgstr ""
 msgid "You let go on a slice with nothing on it"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:344
+#: settings-qt/qml/pages/SettingsPage.qml:356
 msgid "Your desktop asks for less animation, so it is already on."
 msgstr ""
 
@@ -6164,7 +6184,7 @@ msgstr ""
 msgid "Your desktop does not report an accent colour"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4047
+#: settings-qt/bridge/backend.py:4058
 msgid "Your desktop does not tell JuhRadial which window is in front"
 msgstr ""
 
@@ -6180,11 +6200,11 @@ msgstr ""
 msgid "Your desktop has no scroll speed setting JuhRadial can change"
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:364
+#: settings-qt/qml/pages/ScrollPage.qml:368
 msgid "Your desktop reverses scrolling too, so the two cancel out and the wheel scrolls the usual way."
 msgstr ""
 
-#: settings-qt/qml/pages/MacrosPage.qml:318 settings-qt/bridge/backend.py:750
+#: settings-qt/qml/pages/MacrosPage.qml:318 settings-qt/bridge/backend.py:751
 msgid "Your macros"
 msgstr ""
 
@@ -6200,7 +6220,7 @@ msgstr ""
 msgid "Your own sizes below, scaled to each monitor."
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:727 settings-qt/qml/pages/SettingsPage.qml:734
+#: settings-qt/qml/pages/SettingsPage.qml:739 settings-qt/qml/pages/SettingsPage.qml:746
 msgid "Zip archive (*.zip)"
 msgstr ""
 
@@ -6252,7 +6272,7 @@ msgstr ""
 msgid "actions"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:784
+#: settings-qt/qml/pages/SettingsPage.qml:796
 msgid "app profiles"
 msgstr ""
 
@@ -6260,7 +6280,7 @@ msgstr ""
 msgid "back"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5248
+#: settings-qt/bridge/backend.py:5278
 msgid "built-in emoji picker"
 msgstr ""
 
@@ -6280,7 +6300,7 @@ msgstr ""
 msgid "empty"
 msgstr ""
 
-#: settings-qt/qml/components/CustomActionEditor.qml:162
+#: settings-qt/qml/components/CustomActionEditor.qml:163
 msgid "for example: konsole -e htop"
 msgstr ""
 
@@ -6296,7 +6316,7 @@ msgstr ""
 msgid "held %1 ms"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2084
+#: settings-qt/bridge/backend.py:2090
 msgid "it is password protected"
 msgstr ""
 
@@ -6332,7 +6352,7 @@ msgstr ""
 msgid "mono 2"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:828
+#: settings-qt/qml/pages/SettingsPage.qml:840
 msgid "nothing"
 msgstr ""
 
@@ -6348,7 +6368,7 @@ msgstr ""
 msgid "right"
 msgstr ""
 
-#: settings-qt/qml/pages/SettingsPage.qml:783
+#: settings-qt/qml/pages/SettingsPage.qml:795
 msgid "settings"
 msgstr ""
 
@@ -6372,35 +6392,35 @@ msgstr ""
 msgid "window class"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:2911
+#: settings-qt/bridge/backend.py:2917
 msgid "{device} is at {percent}%. Time to recharge."
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5917
+#: settings-qt/bridge/backend.py:5947
 msgid "{name} can now use Flow with this computer"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4651
+#: settings-qt/bridge/backend.py:4681
 msgid "{name} copy"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4587
+#: settings-qt/bridge/backend.py:4617
 msgid "{name} is no longer bound to that button"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:5922
+#: settings-qt/bridge/backend.py:5952
 msgid "{name} was turned away"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3629
+#: settings-qt/bridge/backend.py:3640
 msgid "{n} minutes"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:3628
+#: settings-qt/bridge/backend.py:3639
 msgid "{n} seconds"
 msgstr ""
 
-#: settings-qt/bridge/backend.py:4826
+#: settings-qt/bridge/backend.py:4856
 msgid "{what} copied"
 msgstr ""
 
@@ -6412,6 +6432,6 @@ msgstr ""
 msgid "“%1” uses this button now and will be unbound: one button runs one macro."
 msgstr ""
 
-#: settings-qt/qml/pages/ScrollPage.qml:401
+#: settings-qt/qml/pages/ScrollPage.qml:405
 msgid "≈ %1 lines"
 msgstr ""

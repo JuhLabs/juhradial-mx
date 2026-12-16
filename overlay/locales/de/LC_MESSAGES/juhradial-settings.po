@@ -2641,6 +2641,12 @@ msgstr "Ring ausblenden und nur Aktionssymbole anzeigen"
 msgid "High"
 msgstr "Hoch"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr ""
+"Bei höheren Werten reagiert das Daumenrad weniger empfindlich auf leichte "
+"Berührungen"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "Verlauf"
@@ -2734,6 +2740,20 @@ msgid ""
 msgstr ""
 "Wie fest Sie zum Klicken auf das Panel drücken müssen. Der Logitech-Standard "
 "liegt zwischen Mittel und Hart"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr ""
+"Wie deckend der Ringhintergrund ist. Symbole und Beschriftungen bleiben "
+"deckend"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"Wie deckend der Ringhintergrund ist. Symbole und Beschriftungen bleiben "
+"deckend. Ist „%1“ aktiv, wird weichgezeichnet, was durchscheint"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -5019,6 +5039,11 @@ msgstr "Ringfarben geändert"
 msgid "Ring hidden"
 msgstr "Ring ausgeblendet"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "Ringdeckkraft"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "Ring eingeblendet"
@@ -6522,6 +6547,10 @@ msgstr ""
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr ""
 "Wiedergabesteuerung, Spulen und Lautstärke für jeden MPRIS-Mediaplayer."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "Drehweg pro Schritt"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

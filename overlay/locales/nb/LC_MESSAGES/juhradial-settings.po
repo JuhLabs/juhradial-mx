@@ -2610,6 +2610,10 @@ msgstr "Skjul ringen og vis bare handlingsikonene"
 msgid "High"
 msgstr "Høy"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "Høyere verdi gir mindre følsomhet for lette berøringer"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "Historikk"
@@ -2701,6 +2705,20 @@ msgid ""
 msgstr ""
 "Hvor hardt du må trykke på panelet for å klikke. Logitechs standard ligger "
 "mellom Middels og Hardt"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr ""
+"Hvor ugjennomsiktig ringbakgrunnen er. Ikoner og etiketter forblir helt "
+"ugjennomsiktige"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"Hvor ugjennomsiktig ringbakgrunnen er. Ikoner og etiketter forblir helt "
+"ugjennomsiktige. Med «%1» på blir det som skinner gjennom, uskarpt"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -4967,6 +4985,11 @@ msgstr "Ringfarger endret"
 msgid "Ring hidden"
 msgstr "Ring skjult"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "Ringens ugjennomsiktighet"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "Ring vist"
@@ -6435,6 +6458,10 @@ msgstr ""
 #: settings-qt/assets/keypad/profiles.json
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr "Avspillingskontroll, spoling og volum for alle MPRIS-mediespillere."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "Dreiing per trinn"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

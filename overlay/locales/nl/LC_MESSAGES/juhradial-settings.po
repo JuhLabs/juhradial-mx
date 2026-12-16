@@ -2631,6 +2631,10 @@ msgstr "Ring verbergen en alleen actiepictogrammen tonen"
 msgid "High"
 msgstr "Hoog"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "Hoger betekent minder gevoelig voor lichte aanrakingen"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "Historie"
@@ -2723,6 +2727,20 @@ msgid ""
 msgstr ""
 "Hoe hard je op het paneel drukt om te klikken. Logitechs standaard ligt "
 "tussen Gemiddeld en Hard"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr ""
+"Hoe dekkend de achtergrond van de ring is. Pictogrammen en labels blijven "
+"dekkend"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"Hoe dekkend de achtergrond van de ring is. Pictogrammen en labels blijven "
+"dekkend. Met ‘%1’ aan wordt vervaagd wat erdoorheen schijnt"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -5006,6 +5024,11 @@ msgstr "Ringkleuren gewijzigd"
 msgid "Ring hidden"
 msgstr "Ring verborgen"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "Ringdekking"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "Ring zichtbaar"
@@ -6497,6 +6520,10 @@ msgstr ""
 #: settings-qt/assets/keypad/profiles.json
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr "Afspeelbediening, spoelen en volume voor elke MPRIS-mediaspeler."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "Draaiafstand per stap"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

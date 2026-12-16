@@ -2627,6 +2627,10 @@ msgstr "Скрыть кольцо, оставив только значки де
 msgid "High"
 msgstr "Высокий"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "Чем выше значение, тем меньше чувствительность к лёгким касаниям"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "История"
@@ -2720,6 +2724,19 @@ msgid ""
 msgstr ""
 "Насколько сильно нужно нажать на панель для клика. По умолчанию у Logitech: "
 "между «Средним» и «Сильным»"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr ""
+"Насколько непрозрачен фон кольца. Значки и метки остаются непрозрачными"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"Насколько непрозрачен фон кольца. Значки и метки остаются непрозрачными. "
+"Если включить «%1», всё, что просвечивает, размывается"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -5006,6 +5023,11 @@ msgstr "Цвета кольца изменены"
 msgid "Ring hidden"
 msgstr "Кольцо скрыто"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "Непрозрачность кольца"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "Кольцо показано"
@@ -6492,6 +6514,10 @@ msgstr ""
 #: settings-qt/assets/keypad/profiles.json
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr "Воспроизведение, перемотка и громкость для любого медиаплеера с MPRIS."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "Поворот на шаг"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"
