@@ -82,11 +82,11 @@ Item {
     }
     function resetThumb() {
         var b = { mode: page.twMode, inv: cfg("thumbwheel.invert", false), sp: cfg("thumbwheel.speed", 1),
-                  th: cfg("thumbwheel.threshold", 4) }
+                  th: cfg("thumbwheel.threshold", 10) }
         Backend.setThumbwheelInvert(false); invT.checked = false
         Backend.setThumbwheelMode("off")
         Backend.setThumbwheelSpeed(1); twStep.value = 1
-        Backend.setThumbwheelThreshold(4); twThr.value = 4
+        Backend.setThumbwheelThreshold(10); twThr.value = 10
         Window.window.undoToast(qsTr("Thumb wheel settings reset"), function () {
             Backend.setThumbwheelInvert(b.inv); invT.checked = b.inv
             Backend.setThumbwheelMode(b.mode)
@@ -512,7 +512,7 @@ Item {
                             enabled: page.twMode !== "off"
                             opacity: enabled ? 1 : 0.45
                             from: 1; to: 20; step: 1
-                            value: page.cfg("thumbwheel.threshold", 4)
+                            value: page.cfg("thumbwheel.threshold", 10)
                             onCommitted: (v) => Backend.setThumbwheelThreshold(v)
                         }
                     }
