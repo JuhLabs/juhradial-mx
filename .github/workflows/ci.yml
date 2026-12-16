@@ -116,6 +116,7 @@ jobs:
             mesa-libEGL \
             mesa-libGL \
             libxkbcommon \
+            xorg-x11-server-Xvfb \
             dejavu-sans-fonts
 
       - name: Checkout code
@@ -140,10 +141,11 @@ jobs:
           runuser -u ci -- env QT_QPA_PLATFORM=offscreen python3 -m pytest -q -rs tests/
 
       # The QML modules must have run, not skipped: a skip here means the
-      # settings app's QML was never compiled by this job.
+      # settings app's QML was never compiled by this job, or that Xvfb is
+      # missing for the graphics fallback test.
       - name: QML tests ran (no skips)
         run: |
-          runuser -u ci -- env QT_QPA_PLATFORM=offscreen python3 -m pytest -q -rs tests/test_settings_qt_smoke.py tests/test_qml_slot_arguments.py | tee qml-tests.log
+          runuser -u ci -- env QT_QPA_PLATFORM=offscreen python3 -m pytest -q -rs tests/test_settings_qt_smoke.py tests/test_qml_slot_arguments.py tests/test_settings_graphics_fallback.py | tee qml-tests.log
           if grep -q "SKIP" qml-tests.log; then
             echo "QML tests were skipped" >&2
             exit 1
