@@ -157,6 +157,7 @@ def test_tray_icon_follows_the_setting(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     cfg = tmp_path / ".config" / "juhradial"
     cfg.mkdir(parents=True)
+    ns["CONFIG_FILE"] = cfg / "config.json"          # the overlay imports it from config_paths
     assert wanted() is True                          # no config: shown
     (cfg / "config.json").write_text('{"app": {"show_tray_icon": false}}')
     assert wanted() is False

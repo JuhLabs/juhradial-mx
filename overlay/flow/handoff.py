@@ -5,6 +5,8 @@ clipboard_sync messages via the encrypted presence channel, then receives
 handoffs from peers and warps cursor to the arrival position.
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, DATA_DIR
+
 import json
 import logging
 import subprocess
@@ -23,7 +25,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("juhradial.flow.handoff")
 
-_CFG_PATH = Path.home() / ".config" / "juhradial" / "config.json"
+_CFG_PATH = CONFIG_FILE
 
 # Map edge -> opposite edge for receiving handoffs
 OPPOSITE_EDGE = {
