@@ -500,6 +500,10 @@ impl StallDetector {
 /// evdev answers every ioctl with `ENODEV` once the device is disconnected
 /// (or the handle revoked), so a plain state query on the held fd tells a live
 /// device from a lingering node without opening, closing or grabbing anything.
+/// The switch state is asked, not the key state: a state query also removes
+/// the unread events of its type from the queue of the handle it is asked on,
+/// and a key release dropped that way leaves the key down on the virtual
+/// device. A mouse or a keyboard has no switch events to lose.
 /// Only `ENODEV` counts as gone: any other error says nothing about the node,
 /// and dropping a grab on it would reopen the very gap this guards against,
 /// while a device that really is gone also fails the next read. Used on
@@ -507,7 +511,7 @@ impl StallDetector {
 /// (issue #150).
 #[cfg(target_os = "linux")]
 pub fn device_is_alive(device: &evdev::Device) -> bool {
-    match device.get_key_state() {
+    match device.get_switch_state() {
         Ok(_) => true,
         Err(e) if e.raw_os_error() == Some(libc::ENODEV) => false,
         Err(e) => {
@@ -1924,6 +1928,60 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         assert!(gone, "a device whose node is gone reads dead (ENODEV)");
+    }
+
+    /// The liveness probe runs on the handle the session reads from, and the
+    /// key question before a session moves is about that handle's node.
+    /// Asking the handle itself for its keys (EVIOCGKEY) drops the key events
+    /// it has not read yet, a queued release included.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore] // Needs /dev/uinput; run with `cargo test -- --ignored` on a desktop.
+    fn the_liveness_probe_and_the_key_question_leave_unread_key_events_in_the_queue() {
+        use evdev::{uinput::VirtualDevice, AttributeSet, Device, EventType, InputEvent, KeyCode};
+        use std::time::Duration;
+
+        let mut keys = AttributeSet::<KeyCode>::new();
+        keys.insert(KeyCode::BTN_LEFT);
+        let mut victim = VirtualDevice::builder()
+            .expect("uinput available")
+            .name("JuhRadial hotplug test device")
+            .with_keys(&keys)
+            .expect("key set")
+            .build()
+            .expect("virtual device");
+        let node = victim
+            .enumerate_dev_nodes_blocking()
+            .expect("dev nodes")
+            .find_map(Result::ok)
+            .expect("event node");
+
+        // udev may still be settling the new node's permissions.
+        let mut reader = Err(std::io::Error::other("not tried"));
+        for _ in 0..50 {
+            reader = Device::open(&node);
+            if reader.is_ok() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let mut reader = reader.expect("open the new node");
+        // Grabbed, so the click below reaches no other reader of the node.
+        reader.grab().expect("grab");
+        reader.set_nonblocking(true).expect("non-blocking");
+
+        let left = |value| InputEvent::new(EventType::KEY.0, KeyCode::BTN_LEFT.0, value);
+        victim.emit(&[left(1)]).expect("press");
+        victim.emit(&[left(0)]).expect("release");
+        std::thread::sleep(Duration::from_millis(50));
+
+        assert!(device_is_alive(&reader));
+        assert!(!key_probe(&node, &reader)().expect("a handle of its own"), "no key is down");
+        let read: Vec<i32> = reader
+            .fetch_events()
+            .map(|events| events.filter(|e| e.event_type() == EventType::KEY).map(|e| e.value()).collect())
+            .unwrap_or_default();
+        assert_eq!(read, [1, 0], "press and release are still there to be read");
     }
 
     #[cfg(target_os = "linux")]
