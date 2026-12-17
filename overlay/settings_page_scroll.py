@@ -563,7 +563,7 @@ class ScrollPage(Gtk.ScrolledWindow):
         if self._applying_initial_scroll_state:
             return
         self._mark_scroll_state_user_edit()
-        config.set("scroll", "mode", mode)
+        config.set("scroll", "mode", mode, auto_save=True)
         # Show/hide sensitivity slider
         self.sensitivity_box.set_visible(mode == "smartshift")
 
@@ -600,7 +600,7 @@ class ScrollPage(Gtk.ScrolledWindow):
             return
         self._mark_scroll_state_user_edit()
         value = int(scale.get_value())
-        config.set("scroll", "smartshift_threshold", value)
+        config.set("scroll", "smartshift_threshold", value, auto_save=True)
         self._update_sens_label(value)
 
         # Apply to device
