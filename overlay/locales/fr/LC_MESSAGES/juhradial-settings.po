@@ -2631,6 +2631,10 @@ msgstr "Masquer l’anneau et afficher seulement les icônes d’action"
 msgid "High"
 msgstr "Élevée"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "Une valeur élevée réduit la sensibilité aux touchers légers"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "Historique"
@@ -2723,6 +2727,20 @@ msgid ""
 msgstr ""
 "Force nécessaire pour cliquer sur le panneau. La valeur par défaut de "
 "Logitech se situe entre Moyenne et Forte"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr ""
+"Opacité de l’arrière-plan de l’anneau. Les icônes et les libellés restent "
+"opaques"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"Opacité de l’arrière-plan de l’anneau. Les icônes et les libellés restent "
+"opaques. Avec « %1 » activé, ce qui transparaît est flouté"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -5018,6 +5036,11 @@ msgstr "Couleurs de l’anneau modifiées"
 msgid "Ring hidden"
 msgstr "Anneau masqué"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "Opacité de l’anneau"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "Anneau affiché"
@@ -6519,6 +6542,10 @@ msgid "Transport, seek and volume for any MPRIS media player."
 msgstr ""
 "Commandes de lecture, déplacement et volume pour tout lecteur multimédia "
 "MPRIS."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "Course par pas"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

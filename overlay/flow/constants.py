@@ -1,6 +1,6 @@
 """Flow protocol constants and configuration"""
 
-from config_paths import CONFIG_DIR, DATA_DIR
+from ._xdg import CONFIG_DIR, DATA_DIR
 
 from pathlib import Path
 

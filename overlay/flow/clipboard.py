@@ -1,6 +1,6 @@
 """Clipboard helpers for Flow (supports Wayland and X11)"""
 
-from config_paths import CONFIG_FILE
+from ._xdg import CONFIG_FILE
 
 import json
 import logging

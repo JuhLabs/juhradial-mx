@@ -2626,6 +2626,10 @@ msgstr "Приховати кільце, залишивши лише іконк�
 msgid "High"
 msgstr "Високий"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "Що вище значення, то менша чутливість до легких дотиків"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "Історія"
@@ -2720,6 +2724,18 @@ msgid ""
 msgstr ""
 "Наскільки сильно потрібно натиснути панель для кліку. Типове значення "
 "Logitech: між «Середнім» і «Сильним»"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr "Наскільки непрозоре тло кільця. Іконки й мітки залишаються непрозорими"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"Наскільки непрозоре тло кільця. Іконки й мітки залишаються непрозорими. Якщо "
+"ввімкнути «%1», усе, що просвічує, розмивається"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -5007,6 +5023,11 @@ msgstr "Кольори кільця змінено"
 msgid "Ring hidden"
 msgstr "Кільце приховано"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "Непрозорість кільця"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "Кільце показано"
@@ -6490,6 +6511,10 @@ msgid "Transport, seek and volume for any MPRIS media player."
 msgstr ""
 "Відтворення, перемотування та гучність для будь-якого медіапрогравача з "
 "MPRIS."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "Поворот на крок"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

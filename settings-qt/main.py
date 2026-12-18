@@ -7,13 +7,15 @@ Unified Qt with the PyQt6 overlay; QML front-end, Python bridges for theme/data.
 import os
 import sys
 import pathlib
+import syslog
 
+import PyQt6.sip as sip
 from PyQt6.QtGui import QGuiApplication, QIcon, QPixmap, QPainter, QColor, QImage
 from PyQt6.QtCore import QSize, Qt, QObject, QRectF, pyqtSlot
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtDBus import QDBus, QDBusConnection, QDBusMessage
 from PyQt6.QtQml import QQmlApplicationEngine
-from PyQt6.QtQuick import QQuickImageProvider
+from PyQt6.QtQuick import QQuickImageProvider, QQuickWindow
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -30,6 +32,37 @@ CLASSIC_DIRS = (HERE / "assets" / "icons" / "classic" / "mono",
                 HERE / "assets" / "icons" / "classic" / "nav")
 ICON_STYLES = ("line", "classic", "mono", "mono2")
 DBUS_SERVICE = "org.kde.juhradialmx.settings"
+# Set for the second start, on the software renderer, after the graphics
+# backend failed in the first (see main).
+SOFTWARE_RETRY = "JUHRADIAL_SETTINGS_SOFTWARE_RETRY"
+
+
+def _software_start(environ):
+    """Whether this start is on the software renderer, with the marker and the
+    renderer the first start set taken out of `environ` again.
+
+    Both reach the second start through the environment, and the renderer is
+    settled once a window exists. Left in place, everything Settings starts
+    would inherit them: its own restart after a language change, and the
+    ring's launcher with every program opened from the ring after it. A
+    software renderer the user asked for is theirs and stays."""
+    retried = environ.pop(SOFTWARE_RETRY, None) is not None
+    software = environ.get("QT_QUICK_BACKEND") == "software"
+    if retried:
+        environ.pop("QT_QUICK_BACKEND", None)
+    return retried or software
+
+
+def _report(message):
+    """One line on stderr and in the journal (journalctl -t juhradial-settings):
+    the radial menu starts Settings with stderr discarded. Never raises: it is
+    called from a Qt slot, and PyQt aborts the process when a slot raises."""
+    try:
+        print(message, file=sys.stderr, flush=True)
+    except OSError:
+        pass  # stderr is a pipe nobody reads any more; the journal still gets it
+    syslog.openlog("juhradial-settings")
+    syslog.syslog(syslog.LOG_WARNING, message)
 
 
 class SingleInstance(QObject):
@@ -165,6 +198,7 @@ class IconProvider(QQuickImageProvider):
 def main():
     import time
     t_start = time.perf_counter()
+    argv = list(sys.argv)
     app = QGuiApplication(sys.argv)
     app.setApplicationName("JuhRadial MX")
     app.setOrganizationName("JuhLabs")
@@ -245,6 +279,27 @@ def main():
     if not engine.rootObjects():
         sys.exit("failed to load QML")
 
+    # Qt Quick ends the process with qFatal (a core dump and no window) when
+    # it cannot create its graphics context and nothing listens to
+    # sceneGraphError: a GPU driver updated without a reboot, a remote
+    # desktop, a VM without GL. The backend cannot be changed once a window
+    # exists, so Settings starts once more on the software renderer.
+    restart_on_software = []
+    on_software = _software_start(os.environ)
+
+    def _graphics_failed(_error, message):
+        if on_software:
+            _report(f"JuhRadial MX Settings: the graphics backend failed again ({message}). Giving up.")
+            app.exit(1)
+            return
+        _report(f"JuhRadial MX Settings: the graphics backend failed ({message}). "
+                "Starting again on the software renderer. A graphics driver "
+                "that was updated without a reboot is a common cause.")
+        restart_on_software.append(True)
+        app.exit(0)
+
+    sip.cast(engine.rootObjects()[0], QQuickWindow).sceneGraphError.connect(_graphics_failed)
+
     single = SingleInstance(engine)
     bus.registerObject("/", DBUS_SERVICE, single,
                        QDBusConnection.RegisterOption.ExportAllSlots)
@@ -260,8 +315,6 @@ def main():
     if shot:
         import subprocess
         from PyQt6.QtCore import QTimer
-        import PyQt6.sip as sip
-        from PyQt6.QtQuick import QQuickWindow
 
         window = sip.cast(engine.rootObjects()[0], QQuickWindow)
         size = os.environ.get("JUH_SHOT_SIZE", "")
@@ -286,7 +339,14 @@ def main():
             app.quit()
         QTimer.singleShot(int(os.environ.get("JUH_SHOT_DELAY", "1600")), _grab)
 
-    sys.exit(app.exec())
+    code = app.exec()
+    if restart_on_software:
+        # The name goes first, so the second start is the one instance.
+        bus.unregisterService(DBUS_SERVICE)
+        os.environ[SOFTWARE_RETRY] = "1"
+        os.environ["QT_QUICK_BACKEND"] = "software"
+        os.execv(sys.executable, [sys.executable, *argv])
+    sys.exit(code)
 
 
 def _run_perf_pass(app, engine, t_start, out_path):

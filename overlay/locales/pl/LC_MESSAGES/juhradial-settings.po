@@ -2626,6 +2626,10 @@ msgstr "Ukryj pierścień i pokaż tylko ikony akcji"
 msgid "High"
 msgstr "Wysoki"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "Większa wartość zmniejsza czułość na lekki dotyk"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "Historia"
@@ -2717,6 +2721,20 @@ msgid ""
 msgstr ""
 "Jak mocno trzeba nacisnąć panel, aby kliknąć. Domyślny nacisk Logitech jest "
 "między Średnim a Mocnym"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr ""
+"Jak bardzo nieprzezroczyste jest tło pierścienia. Ikony i etykiety pozostają "
+"nieprzezroczyste"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"Jak bardzo nieprzezroczyste jest tło pierścienia. Ikony i etykiety pozostają "
+"nieprzezroczyste. Gdy „%1” jest włączone, to, co prześwituje, jest rozmyte"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -5002,6 +5020,11 @@ msgstr "Zmieniono kolory pierścienia"
 msgid "Ring hidden"
 msgstr "Pierścień ukryty"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "Nieprzezroczystość pierścienia"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "Pierścień widoczny"
@@ -6494,6 +6517,10 @@ msgid "Transport, seek and volume for any MPRIS media player."
 msgstr ""
 "Sterowanie odtwarzaniem, przewijanie i głośność dla dowolnego odtwarzacza "
 "MPRIS."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "Obrót na krok"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

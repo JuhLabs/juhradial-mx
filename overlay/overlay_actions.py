@@ -518,12 +518,14 @@ ICON_NAME_MAP = {
 # =============================================================================
 
 # The original Screenshot action keeps an installed command exactly, including
-# its arguments and quoted paths. A missing executable is substituted only on a
-# native install: the Screenshot portal helper when PyGObject is available,
-# otherwise Flameshot. Flatpak and Snap keep the saved command so a sandbox
-# dispatcher still receives it. An installed program is not replaced because
-# the session is non-KDE Wayland, and nothing is written back to settings.
-# The three portal actions below stay separate ids.
+# its arguments and quoted paths, except a bare ``spectacle`` on non-KDE
+# Wayland (Spectacle only captures through KWin there). A missing or unusable
+# executable is substituted only on a native install: COSMIC keeps
+# cosmic-screenshot when that program exists, otherwise the Screenshot portal
+# helper when PyGObject is available, otherwise Flameshot. Flatpak and Snap
+# keep the saved command so launch_configured_command still starts that argv
+# inside the sandbox (this tree has no separate host dispatcher). Nothing is
+# written back to settings. The three portal actions below stay separate ids.
 PORTAL_SCREENSHOT_MODES = {
     "screenshot_portal_clipboard": "clipboard",
     "screenshot_portal_save": "save",
@@ -572,6 +574,37 @@ def _gi_available() -> bool:
     return importlib.util.find_spec("gi") is not None
 
 
+def _desktop_is_kde() -> bool:
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+    return "kde" in desktop or "plasma" in desktop
+
+
+def _desktop_is_cosmic() -> bool:
+    return "cosmic" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+
+
+def _session_is_wayland() -> bool:
+    return os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland"
+
+
+def _spectacle_unusable_on_this_session(program: str) -> bool:
+    """Bare spectacle cannot capture on non-KDE Wayland outside a sandbox."""
+    if program != "spectacle":
+        return False
+    if _sandbox_blocks_screenshot_substitution():
+        return False
+    if _desktop_is_kde():
+        return False
+    return _session_is_wayland()
+
+
+def _screenshot_needs_substitution(program: str) -> bool:
+    """True when the configured executable should be replaced at load time."""
+    if not _program_installed(program):
+        return True
+    return _spectacle_unusable_on_this_session(program)
+
+
 def _missing_screenshot_detail(program: str) -> str:
     message = _(
         "'{program}' is not installed, and no alternative screenshot tool is available. "
@@ -595,23 +628,32 @@ def _desktop_notify(summary: str, body: str) -> None:
 
 
 def resolve_screenshot_command(configured_cmd: str) -> str:
-    """Keep an installed screenshot command. Substitute only a missing program.
+    """Keep a usable installed screenshot command. Substitute when it cannot run.
 
-    The saved text is returned unchanged when its executable exists, inside
-    Flatpak or Snap, or when the command cannot be parsed. On a native install
-    a missing executable is replaced by the clipboard portal helper when
-    PyGObject can be imported, and by ``flameshot gui`` otherwise. The helper
-    is not asked to try another capture tool if that attempt is cancelled or
-    fails. Nothing is written back to settings or profiles.
+    The saved text is returned unchanged when its executable exists and can
+    capture here, inside Flatpak or Snap, or when the command cannot be parsed.
+    On a native install a missing executable, and a bare ``spectacle`` on
+    non-KDE Wayland, is replaced by ``cosmic-screenshot`` on COSMIC when that
+    program exists, otherwise by the clipboard portal helper when PyGObject can
+    be imported, and by ``flameshot gui`` otherwise. The helper is not asked to
+    try another capture tool if that attempt is cancelled or fails. Nothing is
+    written back to settings or profiles.
     """
     _SCREENSHOT_WITHOUT_FALLBACK.pop(configured_cmd, None)
-    if _sandbox_blocks_screenshot_substitution():
-        return configured_cmd
     program = _screenshot_program(configured_cmd)
     if program is None or program == "":
         return configured_cmd
-    if _program_installed(program):
+    if _sandbox_blocks_screenshot_substitution():
+        # No host dispatcher in this tree: launch_configured_command still
+        # starts the saved argv inside the sandbox. Record a diagnostic so a
+        # missing program is reported instead of failing silently.
+        if not _program_installed(program):
+            _SCREENSHOT_WITHOUT_FALLBACK[configured_cmd] = _missing_screenshot_detail(program)
         return configured_cmd
+    if not _screenshot_needs_substitution(program):
+        return configured_cmd
+    if _desktop_is_cosmic() and _program_installed("cosmic-screenshot"):
+        return "cosmic-screenshot"
     if _gi_available():
         return portal_screenshot_invocation("clipboard")
     if os.path.basename(program) != "flameshot" and _program_installed("flameshot"):
@@ -669,19 +711,30 @@ def resolve_portal_screenshot_command(action_id: str, configured_cmd: str) -> st
 
 
 def resolve_file_manager_command(configured_cmd: str) -> str:
-    """Adapt built-in Files presets; preserve explicit paths/arguments/scripts."""
+    """Adapt built-in Files presets; preserve explicit paths/arguments/scripts.
+
+    An installed ``dolphin``, ``nautilus`` or ``cosmic-files`` stays as saved so
+    the named program opens the folder. ``ShowFolders`` is used when that
+    program is missing, and always for ``xdg-open ~`` (a literal ``~`` must not
+    reach ``xdg-open``).
+    """
     import shlex
+    import shutil
     import sys
     from pathlib import Path
 
+    configured = configured_cmd.strip()
     defaults = {"dolphin", "nautilus", "cosmic-files", "xdg-open ~"}
-    if configured_cmd.strip() not in defaults:
+    if configured not in defaults:
         return configured_cmd
     helper = os.path.join(os.path.dirname(__file__), "portal_open_folder.py")
-    fallback = ([configured_cmd.strip(), str(Path.home())]
-                if configured_cmd.strip() != "xdg-open ~" else [])
-    return shlex.join([sys.executable, helper] +
-                      (["--fallback", *fallback] if fallback else []))
+    if configured == "xdg-open ~":
+        return shlex.join([sys.executable, helper])
+    if shutil.which(configured):
+        return configured_cmd
+    return shlex.join([
+        sys.executable, helper, "--fallback", configured, str(Path.home()),
+    ])
 
 
 def resolved_default_actions():
@@ -1039,10 +1092,24 @@ def open_settings():
     """
     qt_script = _settings_qt_script()
     if qt_script:
+        kwargs = {}
+        if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():
+            # The next tray click raises Settings with Activate (#65). KWin
+            # honours that raise for an XWayland window; a native Wayland
+            # window that is not the active one only gets demands-attention.
+            # So on KDE Settings keeps the menu's platform, as it always had.
+            # The session's own value goes along (empty when unset), for the
+            # menu that Settings can restart: see session_environment there.
+            kwargs["env"] = dict(
+                os.environ,
+                QT_QPA_PLATFORM="xcb;wayland",
+                JUHRADIAL_SESSION_QT_PLATFORM=os.environ.get("QT_QPA_PLATFORM", ""),
+            )
         subprocess.Popen(
             ["python3", qt_script],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            **kwargs,
         )
         return
 

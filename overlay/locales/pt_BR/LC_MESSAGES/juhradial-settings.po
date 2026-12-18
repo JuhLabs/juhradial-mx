@@ -2618,6 +2618,10 @@ msgstr "Ocultar o anel e mostrar só os ícones das ações"
 msgid "High"
 msgstr "Alto"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "Valores maiores reduzem a sensibilidade a toques leves"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "Histórico"
@@ -2706,6 +2710,18 @@ msgid ""
 msgstr ""
 "A força necessária para clicar no painel. O padrão da Logitech fica entre "
 "Média e Forte"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr "O quanto o fundo do anel é opaco. Ícones e rótulos continuam opacos"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"O quanto o fundo do anel é opaco. Ícones e rótulos continuam opacos. Com "
+"“%1” ativado, o que aparece por trás fica desfocado"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -4985,6 +5001,11 @@ msgstr "Cores do anel alteradas"
 msgid "Ring hidden"
 msgstr "Anel oculto"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "Opacidade do anel"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "Anel visível"
@@ -6475,6 +6496,10 @@ msgid "Transport, seek and volume for any MPRIS media player."
 msgstr ""
 "Controles de reprodução, avanço/retrocesso e volume para qualquer reprodutor "
 "de mídia MPRIS."
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "Percurso por passo"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

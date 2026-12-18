@@ -39,17 +39,21 @@ configuration file and per-app profiles are not rewritten. Choosing Screenshot
 does not turn the action into one of the portal actions below.
 
 On a native install, a command whose executable is missing is substituted when
-the menu is loaded. The Screenshot portal helper is preferred when PyGObject
-is available (`portal_screenshot.py --output clipboard`, one interactive
-capture copied to the clipboard). Flameshot (`flameshot gui`) is the last
-resort. If neither is available, the saved command is left in place. Starting
-it fails, a notification names the missing program and what can be installed,
-and no other capture tool is started.
+the menu is loaded. A bare `spectacle` on a Wayland session that is not KDE is
+treated the same way: Spectacle only captures through KWin there. COSMIC keeps
+`cosmic-screenshot` when that program is installed. Otherwise the Screenshot
+portal helper is preferred when PyGObject is available
+(`portal_screenshot.py --output clipboard`, one interactive capture copied to
+the clipboard). Flameshot (`flameshot gui`) is the last resort. If neither is
+available, the saved command is left in place. Starting it fails, a
+notification names the missing program and what can be installed, and no other
+capture tool is started.
 
 Flatpak and Snap never substitute. A sandbox `PATH` that does not contain a
-host-installed tool does not change the command. It still reaches the process
-launcher. This branch adds no host permission. A packaging dispatcher, when
-the package has one, has to receive that same command.
+host-installed tool does not change the command. `launch_configured_command`
+still starts that argv inside the sandbox; this tree has no separate host
+dispatcher. A missing program there is reported with the same notification.
+This branch adds no host permission.
 
 Built-in defaults remain `spectacle`, `gnome-screenshot --interactive`,
 `cosmic-screenshot` and `flameshot gui`. Those strings are what a desktop
@@ -93,10 +97,11 @@ keeps a GTK clipboard owner alive for the same reason. A one-shot copy that
 exits immediately is not used.
 
 Success and failure send a desktop notification. Cancelling the capture itself
-is silent. A cancelled save after a successful copy reports that the clipboard
-image was kept. A missing PyGObject install is not described as a desktop
-without the Screenshot portal. The helper shows one notification through
-`notify-send`, which does not itself need PyGObject:
+is silent, including when GNOME answers portal response 2 with no image
+(Escape on the capture UI). A cancelled save after a successful copy reports
+that the clipboard image was kept. A missing PyGObject install is not
+described as a desktop without the Screenshot portal. The helper shows one
+notification through `notify-send`, which does not itself need PyGObject:
 
 > Screenshot support requires PyGObject (Python GObject introspection). Please install it using your distribution's package manager.
 
@@ -115,14 +120,20 @@ platform theme, nor change custom file manager commands.
 ## Files action
 
 Built-in Files presets (`dolphin`, `nautilus`, `cosmic-files`, `xdg-open ~`)
-open the home folder through
-[`org.freedesktop.FileManager1.ShowFolders`](https://www.freedesktop.org/wiki/Specifications/file-manager-interface/).
-This is a D-Bus interface, not an XDG portal. The shared entry point is
-`overlay/portal_open_folder.py`; the name is retained for packaging compatibility.
-It never displays a folder picker. Custom commands, including explicit paths
-or additional arguments, retain their existing semantics. Routing happens at
-load time without rewriting the user's config or per-app profiles, including
-when no configuration has been saved yet.
+open the home folder. When `dolphin`, `nautilus` or `cosmic-files` is on
+`PATH`, that saved program is started so the named file manager wins even if
+another owner of `org.freedesktop.FileManager1` is also installed. When the
+program is missing, and always for `xdg-open ~`, the home folder is opened
+through
+[`org.freedesktop.FileManager1.ShowFolders`](https://www.freedesktop.org/wiki/Specifications/file-manager-interface/)
+(a D-Bus interface, not an XDG portal). The shared entry point is
+`overlay/portal_open_folder.py`; the name is retained for packaging
+compatibility. It never displays a folder picker. Custom commands, including
+explicit paths or additional arguments, retain their existing semantics.
+Routing happens at load time without rewriting the user's config or per-app
+profiles, including when no configuration has been saved yet. The `xdg-open ~`
+preset expands home before any fallback, so a literal `~` is never handed to
+`xdg-open`.
 
 When the interface or optional GI dependency is unavailable, native execution
 tries `xdg-open` and then the original native preset with the home directory.

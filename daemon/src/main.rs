@@ -267,6 +267,46 @@ fn describe_hotplug_nodes(paths: &[std::path::PathBuf]) -> String {
         .join(", ")
 }
 
+/// Tells the evdev loop which receiver the mouse answers on, from the node
+/// identity `HidrawHandler::listener_node` remembers. A change is sent, and
+/// so is the mouse being reached again after it was away (`back`): while its
+/// receiver was gone the input scan fell back to another receiver's node,
+/// and a receiver that returns to the port it was on changes nothing here.
+/// A cycle that finds the mouse where it was wakes nobody.
+fn publish_mouse_receiver(
+    publisher: &tokio::sync::watch::Sender<Option<String>>,
+    mouse_node: Option<&str>,
+    back: bool,
+) {
+    let receiver = mouse_node.and_then(HidrawHandler::receiver_of);
+    publisher.send_if_modified(|published| {
+        let changed = *published != receiver;
+        if changed {
+            *published = receiver;
+        }
+        changed || back
+    });
+}
+
+/// Whether the mouse was connected (again) since its receiver was last said:
+/// the manager holds it and its connection generation has moved. "Held now
+/// and not on the pass before" is not the same thing: a pass that loses the
+/// mouse and finds it again holds it both times, and the manager keeps its
+/// device while a reconnect finds nothing (the same-node reconnect of issue
+/// #192, and issue #225).
+fn mouse_reached_again(held: bool, generation: u64, said_generation: u64) -> bool {
+    held && generation != said_generation
+}
+
+/// What the MX evdev loop is told about devices coming and going.
+struct MouseSignals {
+    /// Fires on every input device hotplug.
+    hotplug: Arc<tokio::sync::Notify>,
+    /// The receiver the mouse answers HID++ on (`evdev::receiver_key`), as
+    /// the hidraw loop last saw it.
+    receiver: tokio::sync::watch::Receiver<Option<String>>,
+}
+
 /// Wake-ups from the hotplug watcher. `any` fires on every real change under
 /// /dev/input; `hidpp` only when the change can concern a HID++ device. The
 /// daemon's own "the mouse answers again" signals (battery poll recovered,
@@ -1356,6 +1396,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hidraw_tx = event_tx.clone();
     let hidraw_config = shared_config.clone();
     let hidraw_hotplug = hotplug_wake.hidpp.clone();
+    let (mouse_receiver_tx, mouse_receiver_rx) = tokio::sync::watch::channel(None::<String>);
     let hidraw_kwin = kwin_context.clone();
     let hidraw_dbus_connection = dbus_connection.clone();
     let hidraw_device_name_state = device_name_state.clone();
@@ -1427,6 +1468,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 trigger_map: trigger_map_for_hidraw,
                 shared_config: hidraw_config,
                 hotplug: hidraw_hotplug,
+                mouse_receiver: mouse_receiver_tx,
                 haptic_manager: haptic_manager_for_hidraw,
                 kwin: hidraw_kwin,
                 dbus_connection: hidraw_dbus_connection,
@@ -1448,7 +1490,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for &code in juhradiald::evdev::GESTURE_BUTTON_CODES {
         suppressed_for_mx.insert(code);
     }
-    let hotplug_for_mx = hotplug_notify.clone();
+    let signals_for_mx = MouseSignals { hotplug: hotplug_notify.clone(), receiver: mouse_receiver_rx };
     let evdev_config = shared_config.clone();
     let evdev_kwin = kwin_context.clone();
     let evdev_tracker = gesture_tracker.clone();
@@ -1456,7 +1498,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         run_evdev_loop(
             evdev_tx,
             suppressed_for_mx,
-            hotplug_for_mx,
+            signals_for_mx,
             evdev_config,
             evdev_kwin,
             evdev_tracker,
@@ -1627,6 +1669,8 @@ struct HidrawShared {
     trigger_map: juhradiald::macros::SharedTriggerMap,
     shared_config: juhradiald::config::SharedConfig,
     hotplug: Arc<tokio::sync::Notify>,
+    /// Where the hidraw loop publishes the receiver the mouse answers on.
+    mouse_receiver: tokio::sync::watch::Sender<Option<String>>,
     haptic_manager: SharedHapticManager,
     kwin: KWinContext,
     dbus_connection: zbus::Connection,
@@ -2394,6 +2438,7 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
         trigger_map,
         shared_config,
         hotplug,
+        mouse_receiver,
         haptic_manager,
         kwin,
         dbus_connection,
@@ -2419,6 +2464,9 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
     // Identity of the hidraw node the mouse was last reached on (see
     // HidrawHandler::listener_node).
     let mut mouse_node: Option<String> = None;
+    // The manager's connection generation when the mouse's receiver was last
+    // said to the evdev loop.
+    let mut said_generation = 0u64;
     let mut missed_refresh = MissedRefreshRetry::new();
     // Whether the cycle about to run is a follow-up to a refresh that missed.
     let mut follow_up_cycle = false;
@@ -2571,8 +2619,21 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
         // open the other receiver, leaving the listener deaf. The manager
         // may also have been connected by the battery updater even when the
         // refresh above found nothing, so always prefer its live path.
-        let manager_path = read_manager(&haptic_manager, |m| m.device_path()).await.flatten();
+        let (manager_path, generation) =
+            read_manager(&haptic_manager, |m| (m.device_path(), m.connection_generation()))
+                .await
+                .unwrap_or((None, 0));
+        let mouse_held = manager_path.is_some();
         preferred_path = HidrawHandler::listener_node(manager_path, &mut mouse_node, preferred_path);
+        // The evdev loop reads the input node of that same receiver, and with
+        // two receivers plugged in only this side knows which one it is
+        // (issue #230). Kept while the receiver is away, like `mouse_node`,
+        // and said again when the mouse is reached after that.
+        let back = mouse_reached_again(mouse_held, generation, said_generation);
+        publish_mouse_receiver(&mouse_receiver, mouse_node.as_deref(), back);
+        if mouse_held {
+            said_generation = generation;
+        }
 
         // Try to open - use preferred path from HidppDevice if available
         // This ensures we listen on the same Bolt receiver where buttons were diverted
@@ -2701,7 +2762,7 @@ async fn run_hidraw_loop(event_tx: mpsc::Sender<GestureEvent>, startup: HidrawSt
 async fn run_evdev_loop(
     event_tx: mpsc::Sender<GestureEvent>,
     suppressed_keys: HashSet<u16>,
-    hotplug: Arc<tokio::sync::Notify>,
+    signals: MouseSignals,
     shared_config: juhradiald::config::SharedConfig,
     kwin: KWinContext,
     gesture_tracker: juhradiald::gesture::SharedGestureTracker,
@@ -2715,7 +2776,9 @@ async fn run_evdev_loop(
     handler.set_kwin_scripting(kwin.scripting);
     handler.set_gaming_mode(kwin.gaming);
     handler.set_gesture_tracker(gesture_tracker);
+    let MouseSignals { hotplug, receiver } = signals;
     handler.set_hotplug(hotplug.clone());
+    handler.set_mouse_receiver(receiver);
     if switch_enabled(std::env::var("JUHRADIAL_NO_GRAB").ok().as_deref()) {
         warn!(
             "JUHRADIAL_NO_GRAB=1: the MX mouse is not grabbed and no virtual mouse is created \
@@ -2728,7 +2791,7 @@ async fn run_evdev_loop(
 
     loop {
         // Try to find and connect to the device
-        match EvdevHandler::find(false).await {
+        match handler.find_own().await {
             Ok(device_info) => {
                 logged_waiting = false;
                 info!(
@@ -2753,6 +2816,11 @@ async fn run_evdev_loop(
                         logged_waiting = false;
                         continue;
                     }
+                    Err(EvdevError::ReceiverChanged) => {
+                        // start() has said where it is going: take that node at once.
+                        logged_waiting = false;
+                        continue;
+                    }
                     Err(EvdevError::PermissionDenied) => {
                         error!("Permission denied. Ensure udev rules are installed.");
                         error!("Run: sudo usermod -aG input $USER && logout");
@@ -2763,7 +2831,8 @@ async fn run_evdev_loop(
                     }
                 }
             }
-            Err(EvdevError::DeviceNotFound) => {
+            // Only a running session reports ReceiverChanged, a scan never does.
+            Err(EvdevError::DeviceNotFound | EvdevError::ReceiverChanged) => {
                 if !logged_waiting {
                     info!("MX Master 4 not found via evdev - polling in background");
                     logged_waiting = true;
@@ -2794,10 +2863,9 @@ fn switch_enabled(value: Option<&str>) -> bool {
     value.map(str::trim) == Some("1")
 }
 
-/// Read generic_trigger_button from ~/.config/juhradial/config.json
+/// Read generic_trigger_button from the XDG-aware config path.
 fn read_trigger_button_from_config() -> Option<u16> {
-    let home = std::env::var("HOME").ok()?;
-    let path = std::path::PathBuf::from(home).join(".config/juhradial/config.json");
+    let path = juhradiald::config::Config::default_config_path()?;
     let data = std::fs::read_to_string(&path).ok()?;
     let json: serde_json::Value = serde_json::from_str(&data).ok()?;
     json.get("generic_trigger_button")?
@@ -2805,16 +2873,15 @@ fn read_trigger_button_from_config() -> Option<u16> {
         .map(|v| v as u16)
 }
 
-/// Read device_mode from ~/.config/juhradial/config.json
+/// Read device_mode from the XDG-aware config path.
 ///
 /// Returns "generic", "logitech", or "auto" (default).
 /// When the user toggles "Generic" in settings, this is set to "generic".
 fn read_device_mode_from_config() -> String {
-    let home = match std::env::var("HOME") {
-        Ok(h) => h,
-        Err(_) => return "auto".to_string(),
+    let path = match juhradiald::config::Config::default_config_path() {
+        Some(p) => p,
+        None => return "auto".to_string(),
     };
-    let path = std::path::PathBuf::from(home).join(".config/juhradial/config.json");
     let data = match std::fs::read_to_string(&path) {
         Ok(d) => d,
         Err(_) => return "auto".to_string(),
@@ -2874,7 +2941,8 @@ async fn run_generic_evdev_loop(
                     Ok(()) => {
                         info!("Generic mouse event loop ended normally");
                     }
-                    Err(EvdevError::DeviceNotFound) => {
+                    // ReceiverChanged is the MX loop's; the generic handler follows no receiver.
+                    Err(EvdevError::DeviceNotFound | EvdevError::ReceiverChanged) => {
                         warn!("Generic mouse disconnected, will poll for reconnection...");
                         logged_waiting = false;
                     }
@@ -2887,7 +2955,7 @@ async fn run_generic_evdev_loop(
                     }
                 }
             }
-            Err(EvdevError::DeviceNotFound) => {
+            Err(EvdevError::DeviceNotFound | EvdevError::ReceiverChanged) => {
                 // Only log once to avoid spamming every 2s when no generic mouse exists
                 if !logged_waiting {
                     info!("No generic mouse found - polling in background");
@@ -3248,6 +3316,65 @@ async fn emit_cursor_moved(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #230: the receiver goes out when the mouse is first reached,
+    /// stays out while its receiver is away (the node identity is kept), and
+    /// goes out again when the mouse answers somewhere else.
+    #[test]
+    fn the_mouses_receiver_is_published_on_change_only() {
+        let (publisher, mut receiver) = tokio::sync::watch::channel(None::<String>);
+        let on_port_4 = "0003:0000046D:0000C548|usb-0000:00:14.0-4/input2|";
+        let on_port_9 = "0003:0000046D:0000C548|usb-0000:00:14.0-9.1/input2|";
+
+        publish_mouse_receiver(&publisher, None, false);
+        assert!(!receiver.has_changed().unwrap(), "nothing to say before the mouse is found");
+
+        publish_mouse_receiver(&publisher, Some(on_port_4), true);
+        assert!(receiver.has_changed().unwrap());
+        assert_eq!(receiver.borrow_and_update().as_deref(), Some("usb-0000:00:14.0-4|"));
+
+        publish_mouse_receiver(&publisher, Some(on_port_4), false);
+        assert!(!receiver.has_changed().unwrap(), "the same receiver again wakes nobody");
+
+        publish_mouse_receiver(&publisher, Some(on_port_9), false);
+        assert!(receiver.has_changed().unwrap());
+        assert_eq!(receiver.borrow_and_update().as_deref(), Some("usb-0000:00:14.0-9.1|"));
+    }
+
+    /// Seen on hardware: the mouse's receiver went away and came back on the
+    /// same port. The input session had fallen back to the other receiver's
+    /// node meanwhile and was never told to look again, because the receiver
+    /// published was the one already known.
+    #[test]
+    fn the_mouse_back_on_the_receiver_it_was_on_is_said_again() {
+        let (publisher, mut receiver) = tokio::sync::watch::channel(None::<String>);
+        let on_port_4 = "0003:0000046D:0000C548|usb-0000:00:14.0-4/input2|";
+        publish_mouse_receiver(&publisher, Some(on_port_4), true);
+        receiver.borrow_and_update();
+
+        // Receiver away: the identity is kept, the mouse is not held.
+        publish_mouse_receiver(&publisher, Some(on_port_4), false);
+        assert!(!receiver.has_changed().unwrap(), "away changes nothing");
+
+        // Receiver back, the mouse answers again on the same port.
+        publish_mouse_receiver(&publisher, Some(on_port_4), true);
+        assert!(receiver.has_changed().unwrap(), "the session must look again");
+        assert_eq!(receiver.borrow_and_update().as_deref(), Some("usb-0000:00:14.0-4|"));
+    }
+    /// "Reached again" is a moved connection generation while the mouse is
+    /// held, whatever the pass before saw.
+    #[test]
+    fn the_mouse_is_reached_again_when_its_connection_generation_moved() {
+        assert!(mouse_reached_again(true, 1, 0), "the first connect");
+        assert!(!mouse_reached_again(true, 1, 1), "the same connection on a later pass");
+        // Lost and found again inside one pass: held on both passes.
+        assert!(mouse_reached_again(true, 2, 1));
+        // The manager keeps its device while a reconnect finds nothing.
+        assert!(!mouse_reached_again(true, 2, 2));
+        // Nothing held: nothing to say, and the generation is not taken as said.
+        assert!(!mouse_reached_again(false, 3, 2));
+        assert!(mouse_reached_again(true, 3, 2));
+    }
     use juhradiald::cursor::{CursorPosition, EDGE_MARGIN, MENU_RADIUS, ScreenBounds};
 
     #[test]

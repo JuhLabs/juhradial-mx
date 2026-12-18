@@ -32,7 +32,7 @@ GRAY='\033[0;90m'
 # ── Configuration ────────────────────────────────────────────────────
 REPO_URL="https://github.com/JuhLabs/juhradial-mx"
 # The release this installer ships (scripts/bump-version.sh keeps it in step).
-RELEASE_VERSION="0.4.5-beta.8"
+RELEASE_VERSION="0.4.5-beta.9"
 INSTALL_DIR="/opt/juhradial-mx"
 BIN_DIR="/usr/local/bin"
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
@@ -457,9 +457,22 @@ windowrulev2 = noanim, title:^(JuhRadial MX)$'
 }
 
 # ── Dependency installation ──────────────────────────────────────────
+
+# The distro's Rust packages, given as "$1", only when no cargo is on PATH.
+# A cargo that is already there stays as it is, whoever provides it: a
+# packaged rustup conflicts with the distro's Rust (pacman and zypper stop,
+# apt removes rustup to install it), and a rustup.rs install needs neither.
+# ensure_rust_toolchain looks at the version later (#233).
+# The C compiler the build links with is named in every list for the same
+# reason: on Fedora and openSUSE only the distro's Rust pulled it in.
+rust_packages() {
+    command -v cargo > /dev/null 2>&1 || printf '%s' "$1"
+}
+
 install_deps_fedora() {
+    # shellcheck disable=SC2046
     sudo dnf install -y \
-        rust cargo \
+        $(rust_packages "rust cargo") \
         python3 python3-pip \
         python3-pyqt6 qt6-qtsvg qt6-qtdeclarative \
         python3-gobject gtk4 libadwaita \
@@ -468,12 +481,13 @@ install_deps_fedora() {
         dbus-devel systemd-devel \
         libevdev-devel hidapi-devel \
         ydotool \
-        git make
+        git make gcc
 }
 
 install_deps_arch() {
+    # shellcheck disable=SC2046
     sudo pacman -S --noconfirm --needed \
-        rust \
+        $(rust_packages "rust") \
         python python-pip \
         python-pyqt6 qt6-svg qt6-declarative \
         python-gobject gtk4 libadwaita \
@@ -496,16 +510,26 @@ DEBIAN_QML_OPTIONAL_PKGS="qml6-module-qtquick-effects qml6-module-qtquick-vector
 
 install_deps_debian() {
     sudo apt-get update
+    # shellcheck disable=SC2046
     sudo apt-get install -y \
-        rustc cargo \
+        $(rust_packages "rustc cargo") \
         python3 python3-pip python3-venv \
         python3-pyqt6 python3-pyqt6.qtsvg \
         python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 \
         python3-cryptography \
         libdbus-1-dev libsystemd-dev \
         libevdev-dev libhidapi-dev \
-        ydotool \
         git make build-essential
+
+    # ydotool injects keyboard shortcuts and thumb-wheel actions on Wayland.
+    # Debian 13 has it in trixie-backports only, and apt fails the whole
+    # transaction over one name it does not know, so it is asked for on its
+    # own and only where the release has it.
+    if apt-cache show ydotool &> /dev/null; then
+        sudo apt-get install -y ydotool
+    else
+        log_warning "ydotool is not in this release's package sources (Debian 13 has it in trixie-backports). Without it, keyboard-shortcut and thumb-wheel actions do not work on Wayland"
+    fi
 
     if apt-cache show libgtk4-layer-shell0 &> /dev/null; then
         sudo apt-get install -y libgtk4-layer-shell0
@@ -532,8 +556,9 @@ install_deps_debian() {
 }
 
 install_deps_opensuse() {
+    # shellcheck disable=SC2046
     sudo zypper install -y \
-        rust cargo \
+        $(rust_packages "rust cargo") \
         python3 python3-pip \
         python3-PyQt6 qt6-declarative-imports \
         python3-gobject gtk4 libadwaita-devel \
@@ -541,7 +566,7 @@ install_deps_opensuse() {
         dbus-1-devel systemd-devel \
         libevdev-devel libhidapi-devel \
         ydotool \
-        git make
+        git make gcc
 
     # gtk4-layer-shell is optional: only the niri compositor needs it. openSUSE
     # does not ship it in the default repos (it lives in devel:languages:zig), so
@@ -741,19 +766,46 @@ clone_repo() {
 # Minimum cargo minor version (1.MIN) able to build the daemon: the highest
 # rust-version among the crates in the committed Cargo.lock (zip 9 needs 1.88,
 # zbus 5 needs 1.87). Distro toolchains are frequently older (Ubuntu 24.04
-# ships 1.75, Debian 13 ships 1.85), so bootstrap rustup when the active cargo
-# is too old or missing.
+# ships 1.75, Debian 13 ships 1.85).
 MIN_CARGO_MINOR=88
+
+# True when the cargo on PATH answers with a version of at least
+# 1.MIN_CARGO_MINOR. A rustup proxy with no toolchain behind it prints an
+# error and no version, and counts as too old.
+cargo_is_new_enough() {
+    local ver major minor
+    ver="$(cargo --version 2>/dev/null | awk '{print $2}')"
+    major="${ver%%.*}"
+    minor="$(printf '%s' "$ver" | cut -d. -f2)"
+    [ "${major:-0}" -gt 1 ] || { [ "${major:-0}" -eq 1 ] && [ "${minor:-0}" -ge "$MIN_CARGO_MINOR" ]; }
+}
+
+# Leaves a cargo that can build the daemon alone. Otherwise the stable
+# toolchain comes from the rustup that is already installed, or from a rustup
+# bootstrap when there is none.
 ensure_rust_toolchain() {
+    if command -v cargo &> /dev/null && cargo_is_new_enough; then
+        return 0
+    fi
+
+    if command -v rustup &> /dev/null; then
+        # A rustup of the user's (a distro package or rustup.rs) whose active
+        # toolchain is missing or too old. Stable is added next to what is
+        # there and put first on PATH for this build: a default toolchain
+        # the user has set stays (with none set, rustup makes stable the
+        # default), and no second rustup lands on top (#233). The toolchain's
+        # own directory, not RUSTUP_TOOLCHAIN, because a distro cargo ahead
+        # of rustup's on PATH would not read that variable.
+        log_info "The active Rust toolchain cannot build the daemon (need >= 1.$MIN_CARGO_MINOR): asking rustup for stable. A default toolchain you have set stays as it is"
+        rustup toolchain install stable --profile minimal
+        local stable_cargo
+        stable_cargo="$(rustup which --toolchain stable cargo)"
+        export PATH="${stable_cargo%/*}:$PATH"
+        return 0
+    fi
+
     if command -v cargo &> /dev/null; then
-        local ver major minor
-        ver="$(cargo --version 2>/dev/null | awk '{print $2}')"
-        major="${ver%%.*}"
-        minor="$(printf '%s' "$ver" | cut -d. -f2)"
-        if [ "${major:-0}" -gt 1 ] || { [ "${major:-0}" -eq 1 ] && [ "${minor:-0}" -ge "$MIN_CARGO_MINOR" ]; }; then
-            return 0
-        fi
-        log_warning "cargo $ver is too old to build (need >= 1.$MIN_CARGO_MINOR); installing rustup"
+        log_warning "cargo $(cargo --version 2>/dev/null | awk '{print $2}') is too old to build (need >= 1.$MIN_CARGO_MINOR); installing rustup"
     else
         log_info "Rust toolchain not found; installing rustup"
     fi

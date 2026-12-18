@@ -57,6 +57,8 @@ Feature requests are welcome! Please:
 
 ### System Dependencies
 
+If you already have a Rust toolchain (`rustup` or any other `cargo`), leave the Rust packages (`rust`, `rustc`, `cargo`) out of the lists below: the `rustup` package conflicts with them.
+
 **Fedora:**
 ```bash
 sudo dnf install \
@@ -65,7 +67,7 @@ sudo dnf install \
   python3-gobject gtk4 libadwaita \
   dbus-devel systemd-devel \
   libevdev-devel hidapi-devel \
-  git make
+  git make gcc
 ```
 
 **Arch Linux:**

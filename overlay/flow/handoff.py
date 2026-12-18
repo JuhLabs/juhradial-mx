@@ -5,7 +5,7 @@ clipboard_sync messages via the encrypted presence channel, then receives
 handoffs from peers and warps cursor to the arrival position.
 """
 
-from config_paths import CONFIG_FILE
+from ._xdg import CONFIG_FILE
 
 import json
 import logging

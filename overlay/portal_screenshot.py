@@ -96,7 +96,9 @@ def screenshot_status(response, read_error=""):
     """Map a portal Response code to an outcome.
 
     0 is success and 1 is user cancellation. Response 2, and any other code,
-    is a failure. A failed image read is not a cancellation either.
+    is a failure here. Screenshot dismissals that arrive as response 2 with no
+    uri are remapped to cancellation in ``call_request`` before this runs for
+    that path. A failed image read is not a cancellation either.
     """
     if read_error:
         return 5
@@ -226,14 +228,24 @@ def call_request(interface, method, build_variant, timeout=TIMEOUT_SECONDS):
 
     def on_response(_conn, _sender, _path, _iface, _signal, params, *_user):
         response, results = params.unpack()
-        state["code"] = screenshot_status(response)
-        state["results"] = dict(results or {})
-        if response not in (PORTAL_SUCCESS, PORTAL_CANCELLED):
-            print(
-                f"portal_screenshot: {method} ended with portal response {response}",
-                file=sys.stderr,
-            )
-        uri = state["results"].get("uri", "") if response == PORTAL_SUCCESS else ""
+        results = dict(results or {})
+        state["results"] = results
+        # Screenshot response 2 without a uri is GNOME's dismiss path. Treat it
+        # like cancel. SaveFile response 2 stays a failure.
+        if (
+            method == "Screenshot"
+            and response == PORTAL_FAILED
+            and not results.get("uri")
+        ):
+            state["code"] = PORTAL_CANCELLED
+        else:
+            state["code"] = screenshot_status(response)
+            if response not in (PORTAL_SUCCESS, PORTAL_CANCELLED):
+                print(
+                    f"portal_screenshot: {method} ended with portal response {response}",
+                    file=sys.stderr,
+                )
+        uri = results.get("uri", "") if response == PORTAL_SUCCESS else ""
         if uri:
             try:
                 state["results"]["_png"] = read_uri_bytes(uri)
@@ -467,44 +479,68 @@ def deliver(png, mode):
         except Exception as exc:
             copy_error = str(exc)
             if mode == "clipboard":
-                notify("Screenshot was not copied", copy_error)
+                notify(_tr("Screenshot was not copied"), copy_error)
                 return 1
     saved = None
     if mode in ("save", "both"):
         saved = save_png(png)
     if mode == "clipboard":
-        notify("Screenshot copied", "The image is on the clipboard.")
+        notify(_tr("Screenshot copied"), _tr("The image is on the clipboard."))
         return 0
     if mode == "save":
         if saved == 0:
-            notify("Screenshot saved", "The image was written to the selected file.")
+            notify(_tr("Screenshot saved"), _tr("The image was written to the selected file."))
             return 0
         if saved == SAVE_CANCELLED:
             return 2
         if saved == 4:
-            notify("Could not save screenshot", "Permission to choose a destination was denied.")
+            notify(
+                _tr("Could not save screenshot"),
+                _tr("Permission to choose a destination was denied."),
+            )
         elif saved == 3:
-            notify("Could not save screenshot", "The file chooser portal is unavailable.")
+            notify(
+                _tr("Could not save screenshot"),
+                _tr("The file chooser portal is unavailable."),
+            )
         else:
-            notify("Could not save screenshot", "The image was not written.")
+            notify(_tr("Could not save screenshot"), _tr("The image was not written."))
         return 1 if saved not in (3,) else 3
     # both: clipboard success survives a cancelled or failed save.
     if copied and saved == 0:
-        notify("Screenshot copied and saved", "The same image is on the clipboard and in the selected file.")
+        notify(
+            _tr("Screenshot copied and saved"),
+            _tr("The same image is on the clipboard and in the selected file."),
+        )
         return 0
     if copied:
         if saved == SAVE_CANCELLED:
-            notify("Screenshot copied", "Saving was cancelled. The image remains on the clipboard.")
+            notify(
+                _tr("Screenshot copied"),
+                _tr("Saving was cancelled. The image remains on the clipboard."),
+            )
         else:
-            notify("Screenshot copied", "The image could not be saved. It remains on the clipboard.")
+            notify(
+                _tr("Screenshot copied"),
+                _tr("The image could not be saved. It remains on the clipboard."),
+            )
         return 0
     if saved == 0:
-        notify("Screenshot saved", "The image was written, but it could not be copied to the clipboard.")
+        notify(
+            _tr("Screenshot saved"),
+            _tr("The image was written, but it could not be copied to the clipboard."),
+        )
         return 0
     if saved == SAVE_CANCELLED:
-        notify("Screenshot was not copied", copy_error or "Clipboard persistence failed.")
+        notify(
+            _tr("Screenshot was not copied"),
+            copy_error or _tr("Clipboard persistence failed."),
+        )
         return 1
-    notify("Screenshot failed", copy_error or "The image could not be copied or saved.")
+    notify(
+        _tr("Screenshot failed"),
+        copy_error or _tr("The image could not be copied or saved."),
+    )
     return 1
 
 
@@ -522,16 +558,28 @@ def run(argv=None):
         notify(_tr(PYGOBJECT_SUMMARY), _tr(PYGOBJECT_BODY))
         return 1
     if code in (PORTAL_FAILED, 5):
-        notify("Screenshot failed", "The screenshot portal did not return an image.")
+        notify(
+            _tr("Screenshot failed"),
+            _tr("The screenshot portal did not return an image."),
+        )
         return 1
     if code == 4:
-        notify("Screenshot permission denied", "The desktop refused the screenshot request.")
+        notify(
+            _tr("Screenshot permission denied"),
+            _tr("The desktop refused the screenshot request."),
+        )
         return 1
     if code == 3:
-        notify("Screenshot portal unavailable", "This desktop does not offer the Screenshot portal.")
+        notify(
+            _tr("Screenshot portal unavailable"),
+            _tr("This desktop does not offer the Screenshot portal."),
+        )
         return 3
     if code != 0 or not valid_png(png):
-        notify("Screenshot failed", "The screenshot portal did not return an image.")
+        notify(
+            _tr("Screenshot failed"),
+            _tr("The screenshot portal did not return an image."),
+        )
         return 1
     return deliver(bytes(png), argv[1])
 

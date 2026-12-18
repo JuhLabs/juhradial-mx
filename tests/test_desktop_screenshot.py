@@ -35,7 +35,9 @@ class NativeScreenshotTest(unittest.TestCase):
                 slices.append(dict(action_id="none", type="none", command="", label="Do Nothing"))
             actions.CONFIG_FILE.write_text(json.dumps({"radial_menu": {"slices": slices}}))
             before = actions.CONFIG_FILE.read_bytes()
-            with patch("shutil.which", return_value="/usr/bin/spectacle"):
+            # Pin KDE Wayland so a bare spectacle stays usable.
+            with self._routing(installed={"spectacle", "Capture", "flameshot", "/opt/Capture"},
+                               gi=True, desktop="KDE", session="wayland"):
                 loaded = actions.load_actions_from_config()
             self.assertEqual([item[2] for item in loaded[:4]],
                              ["spectacle", "spectacle --region", "/opt/Capture", "flameshot gui"])
@@ -116,7 +118,9 @@ class NativeScreenshotTest(unittest.TestCase):
 
     def test_installed_command_arguments_and_quoted_paths_stay(self):
         quoted = '"/opt/My Tools/capture" --region "file name.png"'
-        with self._routing(installed={"spectacle", "flameshot", "/opt/Capture", "/opt/My Tools/capture"}, gi=True):
+        with self._routing(
+                installed={"spectacle", "flameshot", "/opt/Capture", "/opt/My Tools/capture"},
+                gi=True, desktop="KDE", session="wayland"):
             for command in (
                 "spectacle",
                 "spectacle --region",
@@ -235,18 +239,42 @@ class NativeScreenshotTest(unittest.TestCase):
         self.assertNotIn("touch", popen.call_args.args[0])
         self.assertNotIn("shell", popen.call_args.kwargs)
 
-    def test_installed_spectacle_on_non_kde_wayland_is_not_replaced(self):
-        command = "spectacle --region"
+    def test_installed_spectacle_on_non_kde_wayland_uses_the_portal(self):
         with self._routing(
                 installed={"spectacle", "flameshot"}, gi=True,
                 desktop="GNOME", session="wayland"):
-            def refuse_portal(name):
-                raise AssertionError(name)
+            self._assert_portal(actions.resolve_screenshot_command("spectacle"), "clipboard")
+            self._assert_portal(
+                actions.resolve_screenshot_command("spectacle --region"), "clipboard")
+            # An explicit path is not the bare spectacle token; keep it.
+            self.assertEqual(
+                actions.resolve_screenshot_command("/usr/bin/spectacle --region"),
+                "/usr/bin/spectacle --region",
+            )
 
-            with patch("importlib.util.find_spec", side_effect=refuse_portal):
-                resolved = actions.resolve_screenshot_command(command)
-            self.assertEqual(resolved, command)
-            self.assertEqual(self._started_argv(resolved), ["spectacle", "--region"])
+    def test_installed_spectacle_stays_on_kde_wayland_and_on_x11(self):
+        for desktop, session in (("KDE", "wayland"), ("GNOME", "x11"), ("Hyprland", "x11")):
+            with self._routing(
+                    installed={"spectacle", "flameshot"}, gi=True,
+                    desktop=desktop, session=session):
+                self.assertEqual(actions.resolve_screenshot_command("spectacle"), "spectacle")
+                self.assertEqual(
+                    actions.resolve_screenshot_command("spectacle --region"),
+                    "spectacle --region",
+                )
+
+    def test_cosmic_prefers_cosmic_screenshot_when_substituting(self):
+        with self._routing(
+                installed={"cosmic-screenshot", "flameshot"}, gi=True,
+                desktop="COSMIC", session="wayland"):
+            self.assertEqual(
+                actions.resolve_screenshot_command("spectacle"),
+                "cosmic-screenshot",
+            )
+            self.assertEqual(
+                actions.resolve_screenshot_command("gnome-screenshot --interactive"),
+                "cosmic-screenshot",
+            )
 
     def test_flatpak_and_snap_do_not_substitute_a_missing_executable(self):
         command = "spectacle"
@@ -287,9 +315,13 @@ class NativeScreenshotTest(unittest.TestCase):
             self.assertFalse(actions.CONFIG_FILE.exists())
             with self._routing(installed={"spectacle"}, gi=True, desktop="GNOME", session="wayland"):
                 defaults = actions.resolved_default_actions()
-            self.assertEqual(defaults[4][2], "spectacle")
-            self.assertEqual(self._started_argv(defaults[4][2]), ["spectacle"])
+            self._assert_portal(defaults[4][2], "clipboard")
             self.assertFalse(actions.CONFIG_FILE.exists())
+
+            with self._routing(installed={"spectacle"}, gi=True, desktop="KDE", session="wayland"):
+                kde_defaults = actions.resolved_default_actions()
+            self.assertEqual(kde_defaults[4][2], "spectacle")
+            self.assertEqual(self._started_argv(kde_defaults[4][2]), ["spectacle"])
 
             with self._routing(installed=(), gi=True):
                 unsaved = actions.resolved_default_actions()
@@ -315,8 +347,7 @@ class NativeScreenshotTest(unittest.TestCase):
                     active_app="org.kde.kwrite",
                     profiles=profiles,
                 )
-                self.assertEqual(loaded[0][2], "spectacle --region")
-                self.assertEqual(self._started_argv(loaded[0][2]), ["spectacle", "--region"])
+                self._assert_portal(loaded[0][2], "clipboard")
                 with patch.object(actions, "ACTIVE_APP", ""):
                     global_loaded = actions.load_actions_from_config()
             self.assertEqual(global_loaded[0][2], "flameshot gui")
@@ -494,6 +525,8 @@ class ScreenshotOutputTest(unittest.TestCase):
         self.assertNotIn("does not offer the Screenshot portal", stderr.getvalue())
 
     def test_cancel_denial_timeout_and_failure_do_not_start_another_tool(self):
+        # capture_png already remaps GNOME's Screenshot response 2 (no uri) to
+        # PORTAL_CANCELLED (1). A raw code 2 here is still a failure path.
         for code, expect, quiet in ((1, 2, True), (2, 1, False), (4, 1, False), (5, 1, False)):
             notes = []
             with patch.object(portal, "capture_png", return_value=(code, None)), \

@@ -612,6 +612,11 @@ mod tests {
 
     #[test]
     fn page_selection_is_bounded() {
+        // set_page bumps the process-wide revision, and a worker test that is
+        // counting what gets painted then sees its page painted twice (the
+        // flaky a_locked_screen_blanks_the_keys_and_no_key_runs_until_unlock).
+        // So this runs while no worker test does.
+        let _serial = WORKER_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let c = crate::config::new_shared_config();
         assert!(set_page(&c, 0).is_err());
         c.write().unwrap().keypad.pages = vec![page("Page", &[])];

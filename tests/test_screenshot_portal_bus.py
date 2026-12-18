@@ -103,9 +103,9 @@ class ScreenshotPortalTest(unittest.TestCase):
         self.assertFalse(self.sink.exists())
         type(self).status = 2
         code, out, err = self.run_helper()
-        self.assertEqual(code, 1, err)
-        self.assertIn("Screenshot failed", err)
-        self.assertIn("portal response 2", err)
+        self.assertEqual(code, 2, err)
+        self.assertNotIn("Screenshot failed", err)
+        self.assertNotIn("portal response 2", err)
         self.assertNotIn("FALLBACK", out)
         self.assertFalse(self.sink.exists())
 

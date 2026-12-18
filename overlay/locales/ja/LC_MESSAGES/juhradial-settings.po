@@ -2592,6 +2592,10 @@ msgstr "リングを隠してアクションのアイコンだけを表示"
 msgid "High"
 msgstr "高"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "大きいほど軽く触れただけでは反応しにくくなります"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "履歴"
@@ -2682,6 +2686,18 @@ msgid ""
 msgstr ""
 "パネルをクリックするのに必要な押す強さ。Logitech の既定値は「中」と「強い」の"
 "間です"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr "リングの背景の不透明度。アイコンとラベルは不透明のままです"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"リングの背景の不透明度。アイコンとラベルは不透明のままです。「%1」がオンのと"
+"きは、透けて見える部分がすりガラス状になります"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -4949,6 +4965,11 @@ msgstr "リングの配色を変更しました"
 msgid "Ring hidden"
 msgstr "リングを非表示にしました"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "リングの不透明度"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "リングを表示しました"
@@ -6417,6 +6438,10 @@ msgstr ""
 #: settings-qt/assets/keypad/profiles.json
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr "MPRIS 対応メディアプレーヤーの再生操作、シーク、音量。"
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "1 ステップあたりの回転量"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

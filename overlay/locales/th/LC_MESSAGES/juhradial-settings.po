@@ -2533,6 +2533,10 @@ msgstr "ซ่อนวงแหวนและแสดงเฉพาะไอ
 msgid "High"
 msgstr "สูง"
 
+#: settings-qt/qml/pages/ScrollPage.qml:509
+msgid "Higher means less sensitive to light touches"
+msgstr "ค่าสูงทำให้ไวต่อการแตะเบาน้อยลง"
+
 #: settings-qt/assets/keypad/profiles.json
 msgid "History"
 msgstr "ประวัติ"
@@ -2616,6 +2620,17 @@ msgid ""
 "How hard you press the panel to click it. Logitech's default sits between "
 "Medium and Hard"
 msgstr "แรงกดแผงที่ทำให้คลิก ค่าเริ่มต้น Logitech อยู่ระหว่างปานกลางกับหนัก"
+
+#: settings-qt/qml/pages/SettingsPage.qml:247
+msgid "How solid the ring's background is. Icons and labels stay solid"
+msgstr "ความทึบของพื้นหลังวงแหวน ไอคอนและป้ายชื่อยังคงทึบ"
+
+#: settings-qt/qml/pages/SettingsPage.qml:246
+msgid ""
+"How solid the ring's background is. Icons and labels stay solid. With \"%1\" "
+"on, what shows through is frosted"
+msgstr ""
+"ความทึบของพื้นหลังวงแหวน ไอคอนและป้ายชื่อยังคงทึบ เมื่อเปิด “%1” สิ่งที่มองทะลุผ่านจะถูกเบลอ"
 
 #: settings-qt/qml/pages/HapticsPage.qml:142
 msgid "How strong every pulse is. The mouse keeps it, also on other computers"
@@ -4840,6 +4855,11 @@ msgstr "เปลี่ยนสีวงแหวนแล้ว"
 msgid "Ring hidden"
 msgstr "ซ่อนวงแหวนแล้ว"
 
+#: settings-qt/qml/pages/SettingsPage.qml:245
+#: settings-qt/qml/pages/SettingsPage.qml:251
+msgid "Ring opacity"
+msgstr "ความทึบของวงแหวน"
+
 #: settings-qt/qml/pages/GamingPage.qml:30
 msgid "Ring shown"
 msgstr "แสดงวงแหวนแล้ว"
@@ -6254,6 +6274,10 @@ msgstr ""
 #: settings-qt/assets/keypad/profiles.json
 msgid "Transport, seek and volume for any MPRIS media player."
 msgstr "ควบคุมการเล่น เลื่อนตำแหน่ง และระดับเสียงสำหรับเครื่องเล่นสื่อ MPRIS ทุกตัว"
+
+#: settings-qt/qml/pages/ScrollPage.qml:507 settings-qt/bridge/backend.py:728
+msgid "Travel per step"
+msgstr "ระยะหมุนต่อขั้นตอน"
 
 #: settings-qt/qml/pages/ButtonsPage.qml:323
 msgid "Troubleshoot"

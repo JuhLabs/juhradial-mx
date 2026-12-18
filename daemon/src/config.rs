@@ -675,7 +675,7 @@ pub struct ThumbwheelConfig {
 }
 
 fn default_thumbwheel_speed() -> u8 { 1 }
-fn default_thumbwheel_threshold() -> u8 { 4 }
+fn default_thumbwheel_threshold() -> u8 { 10 }
 
 impl Default for ThumbwheelConfig {
     fn default() -> Self {
@@ -1900,11 +1900,14 @@ mod tests {
 
     #[test]
     fn test_thumbwheel_threshold_default_and_clamp() {
-        // Issue #204: a config written before the field existed gets 4.
+        // Issue #204: a config without the field gets the default, and a
+        // value that is in the file stays, the old default of 4 included.
         let config: Config = serde_json::from_str(r#"{"thumbwheel": {"mode": "volume", "speed": 2}}"#).unwrap();
+        assert_eq!(config.thumbwheel.threshold, 10);
+        assert_eq!(config.thumbwheel.counts_per_step(), 10);
+        let config: Config = serde_json::from_str(r#"{"thumbwheel": {"mode": "volume", "threshold": 4}}"#).unwrap();
         assert_eq!(config.thumbwheel.threshold, 4);
-        assert_eq!(config.thumbwheel.counts_per_step(), 4);
-        assert_eq!(ThumbwheelConfig::default().threshold, 4);
+        assert_eq!(ThumbwheelConfig::default().threshold, 10);
         assert_eq!(ThumbwheelConfig { threshold: 0, ..Default::default() }.counts_per_step(), 1);
         assert_eq!(ThumbwheelConfig { threshold: 12, ..Default::default() }.counts_per_step(), 12);
         assert_eq!(ThumbwheelConfig { threshold: 200, ..Default::default() }.counts_per_step(), 40);
@@ -1961,7 +1964,7 @@ mod tests {
         assert!(!config.apply_device_overrides("0xDEADBEEF"));
         assert_eq!(config.active_unit.as_deref(), Some("0xDEADBEEF"));
         assert_eq!(config.buttons.back, ButtonAction::Copy);
-        assert_eq!(config.thumbwheel.threshold, 4);
+        assert_eq!(config.thumbwheel.threshold, 10);
         assert!(config.apply_device_overrides(&Config::unit_key(0x1234ABCD)));
         assert_eq!(config.buttons.back, ButtonAction::Undo);
         assert_eq!(config.buttons.forward, ButtonAction::Paste, "untouched keys keep the base value");

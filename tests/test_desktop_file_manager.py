@@ -1,5 +1,6 @@
 """Files opens a file manager, preserves custom actions and respects denials."""
 import json
+import os
 from pathlib import Path
 import shlex
 import sys
@@ -14,10 +15,19 @@ import portal_open_folder as folders
 
 class FileManagerTest(unittest.TestCase):
     def test_presets_and_custom_commands(self):
-        for command in ('dolphin', 'nautilus', 'cosmic-files', 'xdg-open ~'):
-            argv = shlex.split(actions.resolve_file_manager_command(command))
-            self.assertEqual(argv[0], sys.executable)
-            self.assertTrue(argv[1].endswith('portal_open_folder.py'))
+        with patch('shutil.which', return_value='/usr/bin/dolphin'):
+            for command in ('dolphin', 'nautilus', 'cosmic-files'):
+                self.assertEqual(actions.resolve_file_manager_command(command), command)
+        with patch('shutil.which', return_value=None):
+            for command in ('dolphin', 'nautilus', 'cosmic-files'):
+                argv = shlex.split(actions.resolve_file_manager_command(command))
+                self.assertEqual(argv[0], sys.executable)
+                self.assertTrue(argv[1].endswith('portal_open_folder.py'))
+                self.assertEqual(argv[2:4], ['--fallback', command])
+        argv = shlex.split(actions.resolve_file_manager_command('xdg-open ~'))
+        self.assertEqual(argv[0], sys.executable)
+        self.assertTrue(argv[1].endswith('portal_open_folder.py'))
+        self.assertEqual(argv[2:], [])
         for command in ('dolphin --new-window', 'nautilus /tmp', '/opt/My Files', 'my-files', ''):
             self.assertEqual(actions.resolve_file_manager_command(command), command)
 
@@ -29,15 +39,28 @@ class FileManagerTest(unittest.TestCase):
             for config in (None, {}, {'radial_menu': {'slices': []}}):
                 if config is not None:
                     actions.CONFIG_FILE.write_text(json.dumps(config))
-                with patch('shutil.which', return_value='/usr/bin/spectacle'):
+                with patch('shutil.which', side_effect=lambda name: {
+                    'spectacle': '/usr/bin/spectacle',
+                    'dolphin': '/usr/bin/dolphin',
+                }.get(name)), patch.dict(os.environ, {
+                    'XDG_CURRENT_DESKTOP': 'KDE',
+                    'XDG_SESSION_TYPE': 'wayland',
+                    'FLATPAK_ID': '',
+                    'SNAP': '',
+                }, clear=False), patch.object(
+                    actions, '_sandbox_blocks_screenshot_substitution', return_value=False,
+                ):
                     result = actions.load_actions_from_config()
-                self.assertIn('portal_open_folder.py', result[6][2])
+                self.assertEqual(result[6][2], 'dolphin')
                 self.assertEqual(result[4][2], 'spectacle')
                 self.assertNotIn('portal_screenshot.py', result[4][2])
             slices = [dict(action_id='files', type='exec', command='dolphin') for _ in range(8)]
             actions.CONFIG_FILE.write_text(json.dumps({'radial_menu': {'slices': slices}}))
             before = actions.CONFIG_FILE.read_bytes()
-            self.assertIn('portal_open_folder.py', actions.load_actions_from_config()[0][2])
+            with patch('shutil.which', return_value='/usr/bin/dolphin'):
+                self.assertEqual(actions.load_actions_from_config()[0][2], 'dolphin')
+            with patch('shutil.which', return_value=None):
+                self.assertIn('portal_open_folder.py', actions.load_actions_from_config()[0][2])
             self.assertEqual(actions.CONFIG_FILE.read_bytes(), before)
             slices[0]['command'] = 'dolphin /tmp'
             actions.PROFILES_FILE.write_text(json.dumps({'hardware': {'example': {'slices': slices}}}))

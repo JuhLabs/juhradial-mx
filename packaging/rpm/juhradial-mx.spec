@@ -2,7 +2,7 @@
 # Build: rpmbuild -ba juhradial-mx.spec
 
 Name:           juhradial-mx
-Version:        0.4.5~beta.8
+Version:        0.4.5~beta.9
 Release:        1%{?dist}
 Summary:        Beautiful radial menu for Logitech MX Master mice on Linux
 
@@ -146,6 +146,17 @@ install -Dm644 packaging/udev/60-ydotool-uinput.rules %{buildroot}%{_udevrulesdi
 %{_udevrulesdir}/70-juhradialmx-uaccess.rules
 %{_udevrulesdir}/60-ydotool-uinput.rules
 %changelog
+* Thu Dec 17 2026 Julian Hermstad <dev@juhlabs.com> - 0.4.5~beta.9-1
+- The installer leaves a Rust toolchain that is already there alone and
+  no longer stops on Debian 13 without backports
+- Settings starts on the software renderer when the graphics driver
+  cannot give it a context
+- Programs started from the radial menu get the session's Qt platform
+- Two Logitech receivers: the mouse's own receiver is read and grabbed
+- X11 outside KDE: opening the ring no longer holds up the pointer
+- Thumb wheel "Travel per step" starts at 10 on new installs
+- serde_json 1.0.157 (three RUSTSEC advisories)
+
 * Sun Dec 06 2026 Julian Hermstad <dev@juhlabs.com> - 0.4.5~beta.8-1
 - The daemon stays idle while the Bolt receiver is away (a KVM switch,
   an unplug) instead of using a full core and flooding the journal

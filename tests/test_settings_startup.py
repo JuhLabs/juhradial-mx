@@ -312,6 +312,34 @@ def test_settings_launch_prefers_the_qt_app_when_available(monkeypatch):
     }
 
 
+def test_kde_settings_keeps_the_menus_qt_platform_so_activate_can_raise_it(monkeypatch):
+    namespace, fake_subprocess = _open_settings_harness(monkeypatch)
+    monkeypatch.delenv("JUHRADIAL_SETTINGS", raising=False)
+    namespace["_settings_qt_script"] = lambda: "/x/settings-qt/main.py"
+    open_settings = cast(Callable[[], None], namespace["open_settings"])
+
+    for session_value in (None, "wayland"):
+        if session_value is None:
+            monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
+        else:
+            monkeypatch.setenv("QT_QPA_PLATFORM", session_value)
+
+        # KWin raises an XWayland window on Activate and leaves a native
+        # Wayland one behind (#65), whatever the session's own value is.
+        monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+        open_settings()
+        env = fake_subprocess.popen_calls[-1][1]["env"]
+        assert env["QT_QPA_PLATFORM"] == "xcb;wayland"
+        # The session's own value goes along for a menu restarted from Settings.
+        assert env["JUHRADIAL_SESSION_QT_PLATFORM"] == (session_value or "")
+
+        # Elsewhere a second launch takes over with a new window, so Settings
+        # gets the session's environment as it is.
+        monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
+        open_settings()
+        assert "env" not in fake_subprocess.popen_calls[-1][1]
+
+
 def test_settings_qt_script_honours_gtk_override(monkeypatch):
     namespace, _fake = _open_settings_harness(monkeypatch)
     settings_qt_script = cast(Callable[[], object], namespace["_settings_qt_script"])

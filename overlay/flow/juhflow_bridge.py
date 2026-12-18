@@ -19,7 +19,7 @@ Message types:
   - peer_status:  connected peers list
 """
 
-from config_paths import CONFIG_DIR
+from ._xdg import CONFIG_DIR
 
 import json
 import logging
