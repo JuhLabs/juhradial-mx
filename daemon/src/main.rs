@@ -2863,10 +2863,9 @@ fn switch_enabled(value: Option<&str>) -> bool {
     value.map(str::trim) == Some("1")
 }
 
-/// Read generic_trigger_button from ~/.config/juhradial/config.json
+/// Read generic_trigger_button from the XDG-aware config path.
 fn read_trigger_button_from_config() -> Option<u16> {
-    let home = std::env::var("HOME").ok()?;
-    let path = std::path::PathBuf::from(home).join(".config/juhradial/config.json");
+    let path = juhradiald::config::Config::default_config_path()?;
     let data = std::fs::read_to_string(&path).ok()?;
     let json: serde_json::Value = serde_json::from_str(&data).ok()?;
     json.get("generic_trigger_button")?
@@ -2874,16 +2873,15 @@ fn read_trigger_button_from_config() -> Option<u16> {
         .map(|v| v as u16)
 }
 
-/// Read device_mode from ~/.config/juhradial/config.json
+/// Read device_mode from the XDG-aware config path.
 ///
 /// Returns "generic", "logitech", or "auto" (default).
 /// When the user toggles "Generic" in settings, this is set to "generic".
 fn read_device_mode_from_config() -> String {
-    let home = match std::env::var("HOME") {
-        Ok(h) => h,
-        Err(_) => return "auto".to_string(),
+    let path = match juhradiald::config::Config::default_config_path() {
+        Some(p) => p,
+        None => return "auto".to_string(),
     };
-    let path = std::path::PathBuf::from(home).join(".config/juhradial/config.json");
     let data = match std::fs::read_to_string(&path) {
         Ok(d) => d,
         Err(_) => return "auto".to_string(),

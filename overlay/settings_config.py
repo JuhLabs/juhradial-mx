@@ -20,6 +20,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Gio, GLib
 
 from i18n import _
+from config_paths import CONFIG_DIR as XDG_CONFIG_DIR
 
 
 # =============================================================================
@@ -28,7 +29,7 @@ from i18n import _
 class ConfigManager:
     """Manages JuhRadial MX configuration - shares config with daemon"""
 
-    CONFIG_DIR = Path.home() / ".config" / "juhradial"
+    CONFIG_DIR = XDG_CONFIG_DIR
     CONFIG_FILE = CONFIG_DIR / "config.json"
 
     DEFAULT_CONFIG = {

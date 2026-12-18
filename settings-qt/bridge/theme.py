@@ -12,16 +12,16 @@ import pathlib
 import subprocess
 import sys
 import threading
+from bridge.i18n import xdg_home
 from PyQt6.QtCore import QObject, pyqtSignal, pyqtProperty, pyqtSlot
 
 ASSETS = pathlib.Path(__file__).resolve().parents[1] / "assets"
 # The settings-window theme is UI-only state; keep it OUT of config.json so the
 # single config writer (Backend) never clobbers it and vice-versa.
-_XDG_CONFIG = pathlib.Path(os.environ.get("XDG_CONFIG_HOME",
-                                          str(pathlib.Path.home() / ".config")))
+# Empty or relative XDG values are ignored, matching the other settings paths.
+_XDG_CONFIG = xdg_home("XDG_CONFIG_HOME", ".config")
 UI_STATE = _XDG_CONFIG / "juhradial" / "ui_state.json"
-_XDG_CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME",
-                                         str(pathlib.Path.home() / ".cache")))
+_XDG_CACHE = xdg_home("XDG_CACHE_HOME", ".cache")
 SPOT_CACHE = _XDG_CACHE / "juhradial" / "spots"
 
 # Fixed dark scaffold (design brief)
