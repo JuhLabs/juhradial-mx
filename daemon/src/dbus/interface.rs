@@ -904,8 +904,8 @@ impl JuhRadialService {
                     Ok(()) => {
                         tracing::info!(host_index, "Switched to Easy-Switch host");
                         crate::link_state::report(crate::link_state::LinkState::Away, None);
-                        if let Some(slot) = keyboard_to {
-                            crate::easy_switch::move_keyboard(slot);
+                        if let Some(to) = keyboard_to {
+                            crate::easy_switch::follow_mouse(to);
                         }
                         Ok(true)
                     }
