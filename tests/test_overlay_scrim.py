@@ -154,9 +154,9 @@ def _module_function(name):
 
 def test_tray_icon_follows_the_setting(tmp_path, monkeypatch):
     wanted, ns = _module_function("tray_icon_wanted")
-    monkeypatch.setenv("HOME", str(tmp_path))
-    cfg = tmp_path / ".config" / "juhradial"
-    cfg.mkdir(parents=True)
+    cfg = tmp_path / "juhradial"
+    cfg.mkdir()
+    ns["CONFIG_FILE"] = cfg / "config.json"
     assert wanted() is True                          # no config: shown
     (cfg / "config.json").write_text('{"app": {"show_tray_icon": false}}')
     assert wanted() is False

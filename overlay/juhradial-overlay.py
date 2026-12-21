@@ -9,10 +9,34 @@ Uses XWayland platform for window positioning (Wayland doesn't allow app-control
 SPDX-License-Identifier: GPL-3.0
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE
+
 import os
 import sys
 import ctypes
 import ctypes.util
+
+
+def _warn_if_legacy_xdg_left_behind():
+    """One line when custom XDG roots leave the old juhradial directory unused."""
+    from pathlib import Path
+
+    legacy = Path.home() / ".config" / "juhradial"
+    try:
+        if legacy.resolve() == CONFIG_DIR.resolve():
+            return
+    except OSError:
+        return
+    if legacy.is_dir() and not CONFIG_DIR.exists():
+        print(
+            f"Warning: found {legacy}, but the overlay reads {CONFIG_DIR}. "
+            "Flow keys, the trust file and GTK macros in the old directory "
+            "are not loaded. Copy them if you still need them.",
+            file=sys.stderr,
+        )
+
+
+_warn_if_legacy_xdg_left_behind()
 
 # Set process name to "juhradial-overlay" so it shows properly in system monitors
 # instead of "python3". Uses prctl(PR_SET_NAME) on Linux.
@@ -68,7 +92,6 @@ if _LAYER_SHELL is None:
 _SESSION_QT_PLATFORM = select_qt_platform(_LAYER_SHELL)
 
 import math
-import shlex
 import subprocess
 from pathlib import Path
 
@@ -1099,13 +1122,7 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
 
         try:
             if cmd_type == "exec":
-                try:
-                    cmd_args = shlex.split(cmd)
-                    subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                    )
-                except ValueError as e:
-                    print(f"Invalid command syntax: {cmd} - {e}")
+                overlay_actions.launch_configured_command(cmd)
             elif cmd_type == "url":
                 if cmd.startswith("-"):
                     print(f"Invalid URL (starts with -): {cmd}")
@@ -1163,13 +1180,7 @@ class RadialMenu(RadialMenuPaintingMixin, QWidget):
 
         try:
             if cmd_type == "exec":
-                try:
-                    cmd_args = shlex.split(cmd)
-                    subprocess.Popen(
-                        cmd_args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                    )
-                except ValueError as e:
-                    print(f"Invalid command syntax: {cmd} - {e}")
+                overlay_actions.launch_configured_command(cmd)
             elif cmd_type == "url":
                 if cmd.startswith("-"):
                     print(f"Invalid URL (starts with -): {cmd}")
@@ -1492,7 +1503,7 @@ def tray_icon_wanted():
     (low battery) still arrive through notify-send."""
     import json
     try:
-        cfg = json.loads((Path.home() / ".config" / "juhradial" / "config.json").read_text())
+        cfg = json.loads((CONFIG_FILE).read_text())
         return bool((cfg.get("app") or {}).get("show_tray_icon", True))
     except (OSError, ValueError, AttributeError):
         return True
@@ -1505,7 +1516,7 @@ def follow_tray_setting(app, tray):
     Settings saves config.json atomically (temp file + rename), which drops a
     file watch, so watch the directory and re-read after a short debounce.
     """
-    folder = str(Path.home() / ".config" / "juhradial")
+    folder = str(CONFIG_DIR)
     watcher = QFileSystemWatcher([folder], app)
     debounce = QTimer(app)
     debounce.setSingleShot(True)
@@ -1522,7 +1533,7 @@ def follow_flow_setting():
     imported only once Flow is on (it needs python-cryptography)."""
     import json
     try:
-        cfg = json.loads((Path.home() / ".config" / "juhradial" / "config.json").read_text())
+        cfg = json.loads((CONFIG_FILE).read_text())
         wanted = bool((cfg.get("flow") or {}).get("enabled", False))
     except (OSError, ValueError, AttributeError):
         return
@@ -1710,9 +1721,7 @@ if __name__ == "__main__":
     # which deadlocks inside a PyQt6 process. Read JSON directly.
     try:
         import json as _json
-        _cfg_path = os.path.join(
-            os.path.expanduser("~"), ".config", "juhradial", "config.json"
-        )
+        _cfg_path = str(CONFIG_FILE)
         with open(_cfg_path) as _f:
             _cfg = _json.load(_f)
         if _cfg.get("flow", {}).get("enabled", False):
