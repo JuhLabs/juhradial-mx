@@ -3208,8 +3208,8 @@ async fn emit_hardware_notification(
                 .pointer("/keyboard/mx_keys/move_together")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            if let Some(slot) = next.filter(|_| together).and_then(|to| juhradiald::easy_switch::mouse_left(host, to)) {
-                juhradiald::easy_switch::move_keyboard(slot);
+            if let Some(to) = next.filter(|_| together).and_then(|to| juhradiald::easy_switch::mouse_left(host, to)) {
+                juhradiald::easy_switch::follow_mouse(to);
             }
             // Volatile button diverts + thumb-wheel reporting are lost when the
             // mouse returns from another Easy-Switch host. Wake run_hidraw_loop

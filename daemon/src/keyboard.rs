@@ -137,10 +137,14 @@ impl KeyboardManager {
                 None
             }
         });
-        let paired = found.is_some();
-        if found.is_some() {
+        let on_receiver = found.is_some();
+        if on_receiver {
             self.slot = found;
         }
+        // No receiver holds it: a keyboard on a direct link (Bluetooth,
+        // cable) is present when it can be opened. Only with `announce`, as
+        // the open talks HID++ to the device.
+        let paired = on_receiver || (announce && self.ensure_connected());
         self.paired_cache = Some((paired, std::time::Instant::now()));
         paired
     }
@@ -159,6 +163,34 @@ impl KeyboardManager {
             self.keyboard_paired();
         }
         self.slot.clone()
+    }
+
+    /// Where the link watcher listens: the paired keyboard's receiver slot,
+    /// or else the keyboard's own hidraw node with index 0xFF when it is on a
+    /// direct link (Bluetooth, cable). Its Easy-Switch and backlight events
+    /// arrive there; it sends no link-up notices, but its node is recreated
+    /// each time it reconnects, which ends the watch and starts a new one.
+    pub fn watch_target(&mut self) -> Option<(std::path::PathBuf, u8)> {
+        if let Some(slot) = self.receiver_slot() {
+            return Some(slot);
+        }
+        if !self.ensure_connected() {
+            return None;
+        }
+        let device = self.device.as_ref()?;
+        (device.device_index() == 0xFF).then(|| (device.device_path().to_path_buf(), 0xFF))
+    }
+
+    /// The direct-link keyboard at `path` went away (its hidraw node is
+    /// removed when the Bluetooth link drops). Drop the handle so the next
+    /// call opens the node it comes back on, instead of using a dead fd.
+    pub fn forget_direct(&mut self, path: &std::path::Path) {
+        if self.device.as_ref().is_some_and(|d| d.device_index() == 0xFF && d.device_path() == path) {
+            tracing::info!(path = %path.display(), "Keyboard link gone; reconnecting on next use");
+            self.device = None;
+            self.paired_cache = None;
+            self.last_connect_fail = None;
+        }
     }
 
     /// The receiver just reported the keyboard's link up: forget the cached
@@ -187,13 +219,35 @@ impl KeyboardManager {
         self.device.is_some()
     }
 
+    /// [`ensure_connected`](Self::ensure_connected), and for a direct link
+    /// (Bluetooth, cable) also that the handle still answers. Its handle goes
+    /// stale when the keyboard reconnects on a new hidraw node, and a write
+    /// to it fails without an error answer, which setCurrentHost reads as
+    /// success; such a handle is reopened once.
+    fn ensure_live(&mut self) -> bool {
+        if !self.ensure_connected() {
+            return false;
+        }
+        let stale = self
+            .device
+            .as_mut()
+            .is_some_and(|d| d.device_index() == 0xFF && d.get_easy_switch_info().is_none());
+        if stale {
+            tracing::info!("Keyboard handle stale; reopening");
+            self.device = None;
+            self.last_connect_fail = None;
+            return self.ensure_connected();
+        }
+        true
+    }
+
     /// Query battery as `(percent, charging)`. Returns `None` when no keyboard
     /// is present or the query fails. Drops the connection on IO error so the
     /// next call reconnects.
     /// The keyboard's Easy-Switch slots (HOSTS_INFO), for matching the
     /// mouse's slots by computer name.
     pub fn hosts_table(&mut self) -> Vec<crate::hidpp::device::HostSlot> {
-        if !self.ensure_connected() {
+        if !self.ensure_live() {
             return Vec::new();
         }
         self.device.as_mut().map(|d| d.hosts_table()).unwrap_or_default()
@@ -217,7 +271,7 @@ impl KeyboardManager {
 
     /// Send the keyboard to another computer (CHANGE_HOST).
     pub fn set_current_host(&mut self, slot: u8) -> Result<(), String> {
-        if !self.ensure_connected() {
+        if !self.ensure_live() {
             return Err("keyboard not connected".to_string());
         }
         self.device
@@ -554,7 +608,7 @@ async fn run_link_watcher_linux(config: SharedConfig, connection: zbus::Connecti
             tokio::time::sleep(Duration::from_secs(5)).await;
             continue;
         }
-        let slot = tokio::task::spawn_blocking(|| manager().lock().ok().and_then(|mut m| m.receiver_slot()))
+        let slot = tokio::task::spawn_blocking(|| manager().lock().ok().and_then(|mut m| m.watch_target()))
             .await
             .ok()
             .flatten();
@@ -562,15 +616,26 @@ async fn run_link_watcher_linux(config: SharedConfig, connection: zbus::Connecti
             tokio::time::sleep(Duration::from_secs(30)).await;
             continue;
         };
-        tracing::info!(path = %path.display(), index, "Watching the keyboard's receiver for link-up");
+        let direct = index == 0xFF;
+        if direct {
+            tracing::info!(path = %path.display(), "Watching the keyboard's direct link for its events");
+        } else {
+            tracing::info!(path = %path.display(), index, "Watching the keyboard's receiver for link-up");
+        }
 
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<LinkEvent>();
         let stop = Arc::new(AtomicBool::new(false));
         let indices = Arc::new(EventIndices::default());
         learn_keyboard(&indices).await;
+        // A direct link sends no link-up notice: its node appearing is the
+        // link-up, so read the battery and deliver a waiting switch now.
+        if direct {
+            announce_keyboard_battery(&connection).await;
+        }
         let reader_stop = stop.clone();
         let reader_indices = indices.clone();
-        let reader = tokio::task::spawn_blocking(move || watch_for_link_up(&path, index, &tx, &reader_stop, &reader_indices));
+        let reader_path = path.clone();
+        let reader = tokio::task::spawn_blocking(move || watch_for_link_up(&reader_path, index, &tx, &reader_stop, &reader_indices));
         loop {
             tokio::select! {
                 event = rx.recv() => match event {
@@ -597,6 +662,17 @@ async fn run_link_watcher_linux(config: SharedConfig, connection: zbus::Connecti
             }
         }
         let _ = reader.await;
+        if direct {
+            // The node went away (link dropped) or the support was turned
+            // off: the handle on it is dead either way.
+            let gone = path.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                if let Ok(mut m) = manager().lock() {
+                    m.forget_direct(&gone);
+                }
+            })
+            .await;
+        }
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
 }
