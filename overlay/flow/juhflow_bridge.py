@@ -19,6 +19,8 @@ Message types:
   - peer_status:  connected peers list
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, DATA_DIR
+
 import json
 import logging
 import os
@@ -177,9 +179,7 @@ class JuhFlowBridge:
             except OSError:
                 pass  # already closed or dead; nothing left to release
         # Clear status file
-        status_path = os.path.join(
-            os.path.expanduser("~"), ".config", "juhradial", "flow_status.json"
-        )
+        status_path = str(CONFIG_DIR / "flow_status.json")
         try:
             os.remove(status_path)
         except FileNotFoundError:
@@ -465,9 +465,7 @@ class JuhFlowBridge:
 
     def _heartbeat_loop(self):
         """Send periodic heartbeats to all peers and publish their status."""
-        status_path = os.path.join(
-            os.path.expanduser("~"), ".config", "juhradial", "flow_status.json"
-        )
+        status_path = str(CONFIG_DIR / "flow_status.json")
         while self.running:
             self._drop_denied()
             try:

@@ -133,8 +133,11 @@ B.Popup {
                 anchors.centerIn: parent
                 width: parent.width - 40
                 visible: pop._shown.length === 0
-                title: pop._apps.length === 0 ? qsTr("No applications found") : qsTr("No match")
-                body: pop._apps.length === 0
+                title: Backend.isFlatpak ? qsTr("Host application picking unavailable")
+                      : pop._apps.length === 0 ? qsTr("No applications found") : qsTr("No match")
+                body: Backend.isFlatpak
+                      ? qsTr("This Flatpak cannot list or launch arbitrary host applications. Use a shortcut or a link instead.")
+                      : pop._apps.length === 0
                       ? qsTr("The desktop menu database is empty or unreadable.")
                       : qsTr("Try another name, or the command it runs.")
             }
