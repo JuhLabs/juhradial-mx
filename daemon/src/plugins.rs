@@ -301,6 +301,33 @@ pub async fn run(dir: &Path, reference: &str) -> Result<(), ActionError> {
     }
 }
 
+/// Run a plugin action for a caller that is not inside a Tokio runtime: the
+/// `RunPluginAction` handler, which zbus runs on its own executor. There,
+/// the `spawn_blocking` that reaps an `exec` or `script` child panicked with
+/// "there is no reactor running", so the call never got a reply and the
+/// child stayed a zombie. And a `dbus` action's `dbus-send` blocked that
+/// executor, so a plugin calling the daemon itself waited for the reply
+/// timeout before the daemon could answer it (#245).
+///
+/// The action runs on its own thread with a current-thread runtime. The
+/// result goes back before that runtime is dropped, because dropping it
+/// waits for the reaper, that is for the child to exit.
+pub async fn run_on_own_thread(dir: PathBuf, reference: String) -> Result<(), ActionError> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+            Ok(runtime) => runtime,
+            Err(e) => {
+                let _ = tx.send(Err(ActionError::ExecutionFailed(format!("plugin runtime: {e}"))));
+                return;
+            }
+        };
+        let _ = tx.send(runtime.block_on(run(&dir, &reference)));
+    });
+    rx.await
+        .unwrap_or_else(|_| Err(ActionError::ExecutionFailed("plugin action thread ended without a result".into())))
+}
+
 async fn execute(action_type: ActionType) -> Result<(), ActionError> {
     ActionExecutor::execute(&Action { action_type, label: None, icon: None }).await
 }
@@ -449,5 +476,67 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
         panic!("script did not run in its plugin folder");
+    }
+
+    /// Drive a future on the calling thread with no Tokio runtime around it,
+    /// which is how zbus runs the D-Bus method handlers (#245).
+    fn block_on_without_tokio<F: std::future::Future>(future: F) -> F::Output {
+        struct Unpark(std::thread::Thread);
+        impl std::task::Wake for Unpark {
+            fn wake(self: std::sync::Arc<Self>) {
+                self.0.unpark();
+            }
+        }
+        let waker = std::task::Waker::from(std::sync::Arc::new(Unpark(std::thread::current())));
+        let mut cx = std::task::Context::from_waker(&waker);
+        let mut future = std::pin::pin!(future);
+        loop {
+            if let std::task::Poll::Ready(out) = future.as_mut().poll(&mut cx) {
+                return out;
+            }
+            std::thread::park();
+        }
+    }
+
+    fn wait_for(path: &Path) -> bool {
+        (0..100).any(|_| {
+            if path.exists() {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            false
+        })
+    }
+
+    #[test]
+    fn a_script_action_runs_from_outside_a_tokio_runtime() {
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = plugin(tmp.path(), "repro", r#"{"name": "R", "actions": [{"id": "script", "label": "S", "script": "t.sh", "args": ["ran"]}]}"#);
+        fs::write(folder.join("t.sh"), "#!/bin/sh\n: > \"$1\"\n").unwrap();
+        fs::set_permissions(folder.join("t.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+        let result = block_on_without_tokio(run_on_own_thread(tmp.path().to_path_buf(), "repro/script".into()));
+        assert!(result.is_ok(), "{result:?}");
+        assert!(wait_for(&folder.join("ran")), "script did not run");
+    }
+
+    #[test]
+    fn an_exec_action_runs_from_outside_a_tokio_runtime() {
+        let tmp = tempfile::tempdir().unwrap();
+        let marker = tmp.path().join("exec-ran");
+        let manifest = format!(
+            r#"{{"name": "R", "actions": [{{"id": "exec", "label": "E", "exec": ": > '{}'"}}]}}"#,
+            marker.display()
+        );
+        plugin(tmp.path(), "repro", &manifest);
+        let result = block_on_without_tokio(run_on_own_thread(tmp.path().to_path_buf(), "repro/exec".into()));
+        assert!(result.is_ok(), "{result:?}");
+        assert!(wait_for(&marker), "exec command did not run");
+    }
+
+    #[test]
+    fn an_unknown_reference_is_reported_from_outside_a_tokio_runtime() {
+        let tmp = tempfile::tempdir().unwrap();
+        let result = block_on_without_tokio(run_on_own_thread(tmp.path().to_path_buf(), "x/y".into()));
+        assert!(matches!(result, Err(ActionError::InvalidAction)), "{result:?}");
     }
 }
