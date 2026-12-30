@@ -90,11 +90,11 @@ Keyboard-shortcut button actions and thumb-wheel actions (volume, zoom, horizont
 
 ### The rustup bootstrap
 
-The crates pinned in the committed `Cargo.lock` need Rust >= 1.88 (`zip` 9 needs 1.88, `zbus` 5 needs 1.87). Several distros ship an older toolchain (Ubuntu 24.04 ships Rust 1.75, Debian 13 ships 1.85), which cannot build the daemon.
+The crates pinned in the committed `Cargo.lock` need Rust >= 1.89 (`zbus` 6 needs 1.89, `zip` 9 needs 1.88). Several distros ship an older toolchain (Ubuntu 24.04 ships Rust 1.75, Debian 13 ships 1.85), which cannot build the daemon.
 
 A Rust toolchain that is already installed is left alone. The installer adds the distro's Rust packages only when no `cargo` is on your `PATH`, because a packaged `rustup` conflicts with them: `pacman` and `zypper` stop, and `apt` removes `rustup` to install them.
 
-It then checks the active Cargo version. If it is 1.88 or newer, nothing happens. If it is older or missing and `rustup` is installed, the installer asks that `rustup` for the stable toolchain and uses it for this build only. Your default toolchain is not changed:
+It then checks the active Cargo version. If it is 1.89 or newer, nothing happens. If it is older or missing and `rustup` is installed, the installer asks that `rustup` for the stable toolchain and uses it for this build only. Your default toolchain is not changed:
 
 ```bash
 rustup toolchain install stable --profile minimal
@@ -156,7 +156,7 @@ sudo rm -f /etc/udev/rules.d/99-juhradialmx.rules /etc/udev/rules.d/70-juhradial
 ## Requirements
 
 - A Wayland compositor (KDE Plasma 6, GNOME, Hyprland, COSMIC, Sway, niri) or X11.
-- Rust toolchain (Cargo >= 1.88) to build the daemon. The installer provides this if needed.
+- Rust toolchain (Cargo >= 1.89) to build the daemon. The installer provides this if needed.
 - Python 3 with PyQt6 (overlay and the Qt/QML settings app; the Qt settings app needs Qt 6.4 or newer) and GTK4 + libadwaita via PyGObject (the fallback GTK settings app below that).
 - XWayland, used for overlay window positioning on Wayland.
 - A supported mouse (Logitech MX Master 4 / 3S / 3 for full HID++, or any mouse in generic evdev mode). See [FAQ](faq.md) for device coverage.

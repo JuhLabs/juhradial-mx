@@ -41,21 +41,21 @@ impl LoginBus {
 #[tokio::test]
 async fn kwin_appearing_during_initial_query_is_detected() {
     let (server_socket, client_socket) = UnixStream::pair().unwrap();
-    let server = Builder::async_io_unix_stream(server_socket)
+    // zbus 6.6 deprecated its helpers for writing a bus. This mock needs one:
+    // signals only count as the bus's own when they carry the bus's name.
+    #[allow(deprecated)]
+    let server = Builder::unix_stream(server_socket)
         .server(zbus::Guid::generate())
-        .unwrap()
         .p2p()
         .unique_name("org.freedesktop.DBus")
-        .unwrap()
         .serve_at(
             "/org/freedesktop/DBus",
             LoginBus {
                 kwin_owned: AtomicBool::new(false),
             },
         )
-        .unwrap()
         .build();
-    let client = Builder::async_io_unix_stream(client_socket).p2p().build();
+    let client = Builder::unix_stream(client_socket).p2p().build();
     let (_server, client) = tokio::try_join!(server, client).unwrap();
 
     let availability = KWinAvailability::new();

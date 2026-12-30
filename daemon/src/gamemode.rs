@@ -24,8 +24,8 @@ pub fn is_active(owned: bool, client_count: Option<i32>) -> bool {
 }
 
 async fn client_count(props: &zbus::Proxy<'_>) -> Option<i32> {
-    let reply: Option<zbus::zvariant::OwnedValue> = props
-        .call_with_flags("Get", MethodFlags::NoAutoStart.into(), &(NAME, "ClientCount"))
+    let reply: Option<zbus::OwnedVariant> = props
+        .call_with_flags("Get", MethodFlags::NO_AUTO_START, &(NAME, "ClientCount"))
         .await
         .ok()?;
     i32::try_from(reply?).ok()
@@ -48,17 +48,15 @@ pub async fn run_gamemode_watcher(conn: zbus::Connection, gaming: SharedGamingMo
     tracing::info!(installed = activatable || owned, "Feral GameMode");
 
     let Ok(mut owners) = dbus.receive_name_owner_changed_with_args(&[(0u8, NAME)]).await else { return };
-    let props = match zbus::proxy::Builder::<zbus::Proxy<'_>>::new(&conn)
+    let Ok(props) = zbus::proxy::Builder::<zbus::Proxy<'_>>::new(&conn)
         .destination(NAME)
-        .and_then(|b| b.path(PATH))
-        .and_then(|b| b.interface("org.freedesktop.DBus.Properties"))
-        .map(|b| b.cache_properties(CacheProperties::No))
-    {
-        Ok(b) => match b.build().await {
-            Ok(p) => p,
-            Err(_) => return,
-        },
-        Err(_) => return,
+        .path(PATH)
+        .interface("org.freedesktop.DBus.Properties")
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await
+    else {
+        return;
     };
     let Ok(mut changed) = props.receive_signal("PropertiesChanged").await else { return };
 

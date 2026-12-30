@@ -72,12 +72,10 @@ async fn kwin_peer(
     let guid = zbus::Guid::generate();
     let (server_socket, client_socket) = UnixStream::pair().unwrap();
 
-    let server = Builder::async_io_unix_stream(server_socket)
+    let server = Builder::unix_stream(server_socket)
         .server(guid)
-        .unwrap()
         .p2p()
         .name("org.kde.KWin")
-        .unwrap()
         .serve_at(
             "/Scripting",
             ScriptingMock {
@@ -85,7 +83,6 @@ async fn kwin_peer(
                 load_result,
             },
         )
-        .unwrap()
         .serve_at(
             "/Scripting/Script7",
             ScriptMock {
@@ -93,9 +90,8 @@ async fn kwin_peer(
                 fail_run,
             },
         )
-        .unwrap()
         .build();
-    let client = Builder::async_io_unix_stream(client_socket).p2p().build();
+    let client = Builder::unix_stream(client_socket).p2p().build();
     let (server, client) = tokio::try_join!(server, client).unwrap();
 
     (server, client, calls)
