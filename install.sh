@@ -764,10 +764,10 @@ clone_repo() {
 # ── Build ────────────────────────────────────────────────────────────
 
 # Minimum cargo minor version (1.MIN) able to build the daemon: the highest
-# rust-version among the crates in the committed Cargo.lock (zip 9 needs 1.88,
-# zbus 5 needs 1.87). Distro toolchains are frequently older (Ubuntu 24.04
+# rust-version among the crates in the committed Cargo.lock (zbus 6 needs 1.89,
+# zip 9 needs 1.88). Distro toolchains are frequently older (Ubuntu 24.04
 # ships 1.75, Debian 13 ships 1.85).
-MIN_CARGO_MINOR=88
+MIN_CARGO_MINOR=89
 
 # True when the cargo on PATH answers with a version of at least
 # 1.MIN_CARGO_MINOR. A rustup proxy with no toolchain behind it prints an

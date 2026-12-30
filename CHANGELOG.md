@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **zbus 6** - zbus 5.19.0 has an advisory (RUSTSEC-2026-0724): one D-Bus message with a header field it does not know made it stop reading, which cut the daemon off from the bus until a restart. The daemon now uses zbus 6.11.0, which ignores such fields. Building from source needs Rust 1.89, up from 1.88; the installer takes care of that as before.
+
 ## [0.4.5-beta.9] - 2026-12-17
 
 ### Changed

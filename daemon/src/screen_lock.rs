@@ -5,12 +5,12 @@
 //! Desktops that never set the hint leave the keypad as it is.
 
 use tokio_stream::StreamExt;
-use zbus::zvariant::OwnedObjectPath;
+use zbus::OwnedObjectPath;
 
 const LOGIN1: &str = "org.freedesktop.login1";
 
 async fn login1_proxy<'a>(conn: &zbus::Connection, path: &'a str, interface: &'a str) -> zbus::Result<zbus::Proxy<'a>> {
-    zbus::proxy::Builder::new(conn).destination(LOGIN1)?.path(path)?.interface(interface)?.build().await
+    zbus::proxy::Builder::new(conn).destination(LOGIN1).path(path).interface(interface).build().await
 }
 
 /// Watch for the life of the daemon; `on_change` gets the lock state once at

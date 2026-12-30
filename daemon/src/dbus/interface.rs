@@ -12,7 +12,9 @@ use super::service::JuhRadialService;
 /// Run blocking work on its own thread and await its result. Method handlers
 /// run on the zbus executor, which is not a tokio context, so
 /// `tokio::task::spawn_blocking` panics there with "there is no reactor
-/// running"; a oneshot channel needs no runtime.
+/// running"; a oneshot channel needs no runtime. Since zbus 6 one executor
+/// thread serves every connection of the process, so a handler that blocks
+/// also holds up the screen lock watcher on the system bus.
 async fn on_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     std::thread::spawn(move || {

@@ -31,7 +31,7 @@ pub async fn claim_name(connection: &zbus::Connection, name: &str) -> zbus::Resu
     // instead of being lost.
     let _ = connection.object_server();
     match connection
-        .request_name_with_flags(well_known, zbus::fdo::RequestNameFlags::DoNotQueue.into())
+        .request_name_with_flags(well_known, zbus::fdo::RequestNameFlags::DO_NOT_QUEUE)
         .await
     {
         Ok(_) => Ok(true),

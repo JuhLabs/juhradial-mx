@@ -54,16 +54,16 @@ async fn a_kwin_script_is_installed_again_each_time_kwin_arrives() {
     let kwin_owned = Arc::new(AtomicBool::new(false));
     let queries = Arc::new(AtomicUsize::new(0));
     let (server_socket, client_socket) = UnixStream::pair().unwrap();
-    let server = Builder::async_io_unix_stream(server_socket)
+    // zbus 6.6 deprecated its helpers for writing a bus. This mock needs one:
+    // signals only count as the bus's own when they carry the bus's name.
+    #[allow(deprecated)]
+    let server = Builder::unix_stream(server_socket)
         .server(zbus::Guid::generate())
-        .unwrap()
         .p2p()
         .unique_name("org.freedesktop.DBus")
-        .unwrap()
         .serve_at(BUS_PATH, SessionBus { kwin_owned: kwin_owned.clone(), queries: queries.clone() })
-        .unwrap()
         .build();
-    let client = Builder::async_io_unix_stream(client_socket).p2p().build();
+    let client = Builder::unix_stream(client_socket).p2p().build();
     let (server, client) = tokio::try_join!(server, client).unwrap();
     let bus = server
         .object_server()
