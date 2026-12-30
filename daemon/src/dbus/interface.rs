@@ -1251,9 +1251,11 @@ impl JuhRadialService {
     }
 
     /// Run the plugin action `<folder>/<id>`. False when it does not exist or
-    /// could not be started (the reason is in the journal).
+    /// could not be started (the reason is in the journal). Runs on its own
+    /// thread, like ExecutePreset: exec and script actions need a Tokio
+    /// runtime, and a dbus action must not hold up this executor (#245).
     async fn run_plugin_action(&self, reference: String) -> fdo::Result<bool> {
-        match crate::plugins::run(&crate::plugins::plugins_dir(), &reference).await {
+        match crate::plugins::run_on_own_thread(crate::plugins::plugins_dir(), reference.clone()).await {
             Ok(()) => Ok(true),
             Err(e) => {
                 tracing::warn!(plugin_action = %reference, error = %e, "Plugin action failed");
