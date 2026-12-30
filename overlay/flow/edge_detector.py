@@ -4,6 +4,8 @@ Polls cursor position and detects when the cursor dwells at a screen
 boundary, firing a callback for cursor handoff.
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, DATA_DIR
+
 import json
 import logging
 import threading
@@ -332,7 +334,7 @@ class ScreenEdgeDetector:
     def _reload_config(self):
         """Reload extend_edge_zone from config (checked periodically)."""
         try:
-            cfg_path = Path.home() / ".config" / "juhradial" / "config.json"
+            cfg_path = CONFIG_FILE
             if cfg_path.exists():
                 mtime = cfg_path.stat().st_mtime
                 if mtime != self._config_mtime:

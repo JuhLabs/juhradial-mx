@@ -5,6 +5,8 @@ Uses a pre-rendered PNG image (flow-indicator.png) with breathing
 opacity animation. Only visible when a JuhFlow bridge peer is connected.
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, DATA_DIR
+
 import json
 import logging
 import math
@@ -407,7 +409,7 @@ class FlowEdgeIndicator(QWidget):
     def _read_direction(self):
         """Read flow config: direction, hide_indicator, monitor."""
         try:
-            cfg_path = Path.home() / ".config" / "juhradial" / "config.json"
+            cfg_path = CONFIG_FILE
             if cfg_path.exists():
                 cfg = json.loads(cfg_path.read_text())
                 flow = cfg.get("flow", {})

@@ -12,13 +12,15 @@ is disconnected.
 The settings app writes the same file (settings-qt/bridge/backend.py).
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, DATA_DIR
+
 import hashlib
 import json
 import os
 import time
 from pathlib import Path
 
-TRUST_FILE = Path.home() / ".config" / "juhradial" / "flow_trusted.json"
+TRUST_FILE = CONFIG_DIR / "flow_trusted.json"
 
 TRUSTED = "trusted"
 DENIED = "denied"

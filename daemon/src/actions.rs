@@ -289,7 +289,12 @@ impl ActionExecutor {
         // Use sh -c for shell interpretation (handles pipes, redirects, etc.)
         // Button presets launch GUIs (Calculator) and compositor clients
         // (hyprctl), which need a display the unit environment does not carry.
-        match spawn_for_user("sh", &["-c", cmd]) {
+        let result = if std::env::var_os("FLATPAK_ID").is_some() {
+            spawn_for_user("juhradial-run-command", &["--shell", cmd])
+        } else {
+            spawn_for_user("sh", &["-c", cmd])
+        };
+        match result {
             Ok(()) => {
                 // Don't wait for command to complete (AC2: non-blocking)
                 tracing::debug!("Shell command spawned successfully");

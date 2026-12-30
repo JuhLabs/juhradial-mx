@@ -15,6 +15,8 @@ the tooltip follows a change within the signal's own latency and the overlay
 never blocks on the daemon's device lock.
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, PROFILES_FILE
+
 import json
 import subprocess
 from pathlib import Path
@@ -40,7 +42,7 @@ IFACE = "org.kde.juhradialmx.Daemon"
 
 APP_NAME = "JuhRadial MX"
 LOW_BATTERY = 15
-CONFIG_PATH = Path.home() / ".config" / "juhradial" / "config.json"
+CONFIG_PATH = CONFIG_FILE
 BADGE_LOW = "#E5484D"
 BADGE_PROFILE = "#3B82F6"
 

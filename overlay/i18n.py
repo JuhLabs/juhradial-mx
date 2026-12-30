@@ -11,6 +11,8 @@ Usage:
 SPDX-License-Identifier: GPL-3.0
 """
 
+from config_paths import CONFIG_DIR, CONFIG_FILE, PROFILES_FILE
+
 import gettext
 import locale
 import json
@@ -21,7 +23,6 @@ _DEV_LOCALE_DIR = Path(__file__).parent / "locales"
 _INSTALLED_LOCALE_DIR = Path("/usr/share/juhradial/locales")
 LOCALE_DIR = _DEV_LOCALE_DIR if _DEV_LOCALE_DIR.exists() else _INSTALLED_LOCALE_DIR
 
-CONFIG_FILE = Path.home() / ".config" / "juhradial" / "config.json"
 DOMAIN = "juhradial"
 
 SUPPORTED_LANGUAGES = {
