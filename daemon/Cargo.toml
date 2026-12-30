@@ -16,7 +16,7 @@ tokio = { version = "1", features = ["full"] }
 tokio-stream = "0.1"
 
 # D-Bus IPC (pure Rust, async)
-zbus = "5"
+zbus = "6"
 
 # Linux input events
 evdev = { version = "0.13", features = ["tokio"] }
@@ -59,7 +59,7 @@ default = []
 # Performance benchmarks
 criterion = "0.8"
 # Isolated D-Bus peers for KWin scripting and bus ownership tests.
-zbus = { version = "5", features = ["bus-impl"] }
+zbus = { version = "6", features = ["bus-impl"] }
 
 [[bench]]
 name = "latency"
