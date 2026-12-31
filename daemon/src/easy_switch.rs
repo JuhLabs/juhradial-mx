@@ -77,22 +77,79 @@ pub fn keyboard_slot_for(mouse: &[HostSlot], keyboard: &[HostSlot], to: u8) -> O
 
 /// A CHANGE_HOST event from the mouse, `[old, new]`. Trusted only when
 /// `old` is this computer's slot (so a one-byte event can never send the
-/// keyboard somewhere random). Returns the keyboard slot to switch to.
+/// keyboard somewhere random). Returns the MOUSE slot the keyboard should
+/// follow to; [`follow_mouse`] turns it into the keyboard's slot.
 pub fn mouse_left(old: u8, new: u8) -> Option<u8> {
     let c = CACHE.lock().ok()?;
     if c.mouse_current != Some(old) || new == old || keyboard_led_recently(&c) {
         return None;
     }
-    keyboard_slot_for(&c.mouse, &c.keyboard, new)
+    Some(new)
 }
 
-/// SetHost moved the mouse to `to` (the ring, Settings).
+/// SetHost moved the mouse to `to` (the ring, Settings). Returns the MOUSE
+/// slot the keyboard should follow to, as [`mouse_left`].
 pub fn mouse_sent(to: u8) -> Option<u8> {
     let c = CACHE.lock().ok()?;
     if c.mouse_current == Some(to) || keyboard_led_recently(&c) {
         return None;
     }
-    keyboard_slot_for(&c.mouse, &c.keyboard, to)
+    Some(to)
+}
+
+/// Why the keyboard cannot follow the mouse to a computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoFollow {
+    /// The mouse's slots were never read while it was here.
+    MouseSlotsUnknown,
+    /// The keyboard's slots are not cached and it could not be read now.
+    KeyboardSlotsUnknown,
+    /// No paired keyboard slot holds a computer of that name.
+    NoMatchingSlot,
+}
+
+/// The keyboard slot for mouse slot `to`, from cached slot tables. The
+/// keyboard's table is read with `read_keyboard` when none is cached: a
+/// keyboard on a direct link (Bluetooth, cable) has no receiver whose link
+/// watcher would have cached it, but it is here while the mouse leaves.
+pub fn resolve_keyboard_slot(
+    mouse: &[HostSlot],
+    keyboard: &[HostSlot],
+    to: u8,
+    read_keyboard: impl FnOnce() -> Vec<HostSlot>,
+) -> Result<(u8, Option<Vec<HostSlot>>), NoFollow> {
+    if mouse.is_empty() {
+        return Err(NoFollow::MouseSlotsUnknown);
+    }
+    let fresh = keyboard.is_empty().then(read_keyboard);
+    let keyboard = fresh.as_deref().unwrap_or(keyboard);
+    if keyboard.is_empty() {
+        return Err(NoFollow::KeyboardSlotsUnknown);
+    }
+    let slot = keyboard_slot_for(mouse, keyboard, to).ok_or(NoFollow::NoMatchingSlot)?;
+    Ok((slot, fresh))
+}
+
+/// The mouse left for mouse slot `to`: send the keyboard to the slot that
+/// holds the same computer. Runs off the caller's thread (it may read the
+/// keyboard), and says in the log why when the keyboard stays.
+pub fn follow_mouse(to: u8) {
+    std::thread::spawn(move || {
+        let (mouse, keyboard) = match CACHE.lock() {
+            Ok(c) => (c.mouse.clone(), c.keyboard.clone()),
+            Err(_) => return,
+        };
+        let read = || crate::keyboard::manager().lock().map(|mut m| m.hosts_table()).unwrap_or_default();
+        match resolve_keyboard_slot(&mouse, &keyboard, to, read) {
+            Ok((slot, fresh)) => {
+                if let Some(slots) = fresh {
+                    remember_keyboard(slots);
+                }
+                switch_keyboard(slot);
+            }
+            Err(why) => tracing::info!(mouse_slot = to, ?why, "Keyboard does not follow the mouse"),
+        }
+    });
 }
 
 /// The mouse slot to follow a keyboard that switched from keyboard slot
@@ -146,19 +203,21 @@ pub fn take_pending() -> Option<u8> {
 
 /// Send the keyboard to `slot`; if it is asleep, keep it for its link-up.
 pub fn move_keyboard(slot: u8) {
-    std::thread::spawn(move || {
-        let result = crate::keyboard::manager()
-            .lock()
-            .map_err(|_| "keyboard lock".to_string())
-            .and_then(|mut m| m.set_current_host(slot));
-        match result {
-            Ok(()) => tracing::info!(slot, "Keyboard followed the mouse"),
-            Err(e) => {
-                tracing::info!(slot, error = %e, "Keyboard not reachable; switching when it wakes");
-                set_pending(slot);
-            }
+    std::thread::spawn(move || switch_keyboard(slot));
+}
+
+fn switch_keyboard(slot: u8) {
+    let result = crate::keyboard::manager()
+        .lock()
+        .map_err(|_| "keyboard lock".to_string())
+        .and_then(|mut m| m.set_current_host(slot));
+    match result {
+        Ok(()) => tracing::info!(slot, "Keyboard followed the mouse"),
+        Err(e) => {
+            tracing::info!(slot, error = %e, "Keyboard not reachable; switching when it wakes");
+            set_pending(slot);
         }
-    });
+    }
 }
 
 #[cfg(test)]
@@ -178,6 +237,22 @@ mod tests {
         assert_eq!(keyboard_slot_for(&mouse, &keyboard, 2), None); // empty slot
         let unpaired = [slot(0, "MacBook Pro")];
         assert_eq!(keyboard_slot_for(&mouse, &unpaired, 1), None);
+    }
+
+    #[test]
+    fn keyboard_slots_are_read_on_demand_when_none_are_cached() {
+        let mouse = [slot(1, "linux-box"), slot(1, "MacBook Pro"), slot(0, "")];
+        let keyboard = vec![slot(1, "MacBook Pro"), slot(1, "linux-box")];
+        // Cached: the keyboard is not read again.
+        let cached = resolve_keyboard_slot(&mouse, &keyboard, 1, || panic!("read with a cache"));
+        assert_eq!(cached, Ok((0, None)));
+        // Nothing cached (a Bluetooth keyboard has no receiver watcher): read it.
+        let read = resolve_keyboard_slot(&mouse, &[], 1, || keyboard.clone());
+        assert_eq!(read, Ok((0, Some(keyboard.clone()))));
+        // Unreadable keyboard, unknown mouse, or no computer of that name.
+        assert_eq!(resolve_keyboard_slot(&mouse, &[], 1, Vec::new), Err(NoFollow::KeyboardSlotsUnknown));
+        assert_eq!(resolve_keyboard_slot(&[], &keyboard, 1, Vec::new), Err(NoFollow::MouseSlotsUnknown));
+        assert_eq!(resolve_keyboard_slot(&mouse, &keyboard, 2, Vec::new), Err(NoFollow::NoMatchingSlot));
     }
 
     #[test]
