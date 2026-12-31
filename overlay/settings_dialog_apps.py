@@ -8,6 +8,8 @@ for per-application radial menu profiles.
 SPDX-License-Identifier: GPL-3.0
 """
 
+from config_paths import PROFILES_FILE
+
 import logging
 import json
 import os
@@ -387,7 +389,7 @@ class AddApplicationDialog(Adw.Window):
             return
 
         # Save profile
-        profile_path = Path.home() / ".config" / "juhradial" / "profiles.json"
+        profile_path = PROFILES_FILE
 
         try:
             profiles = {}
@@ -444,7 +446,7 @@ class ApplicationProfilesGridDialog(Adw.Window):
         self.set_default_size(780, 560)
         self.add_css_class("background")
 
-        self.profile_path = Path.home() / ".config" / "juhradial" / "profiles.json"
+        self.profile_path = PROFILES_FILE
 
         main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
 
@@ -622,7 +624,7 @@ class AppProfileSlicesDialog(Adw.Window):
         self.add_css_class("background")
         self.parent_dialog = parent
         self.app_name = app_name
-        self.profile_path = Path.home() / ".config" / "juhradial" / "profiles.json"
+        self.profile_path = PROFILES_FILE
         self.set_title(_("Edit Profile: {}").format(app_name))
         self.set_default_size(560, 640)
 

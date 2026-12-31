@@ -828,11 +828,10 @@ impl EvdevHandler {
         }
         self.last_config_check = Instant::now();
 
-        let home = match std::env::var("HOME") {
-            Ok(h) => h,
-            Err(_) => return,
+        let path = match crate::config::Config::default_config_path() {
+            Some(p) => p,
+            None => return,
         };
-        let path = std::path::PathBuf::from(home).join(".config/juhradial/config.json");
         let data = match std::fs::read_to_string(&path) {
             Ok(d) => d,
             Err(_) => return,

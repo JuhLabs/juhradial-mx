@@ -61,6 +61,9 @@ _ACTION_GROUPS = [
     ]),
     ("SYSTEM", [
         "screenshot",
+        "screenshot_portal_clipboard",
+        "screenshot_portal_save",
+        "screenshot_portal_both",
         "zoom_in",
         "zoom_out",
         "lock_screen",

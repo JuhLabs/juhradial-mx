@@ -32,10 +32,11 @@ def test_config_value_becomes_a_painter_factor(value, factor):
 
 
 def test_opacity_is_read_from_config_and_defaults_to_solid(tmp_path, monkeypatch):
-    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    # config_paths binds CONFIG_FILE at import; patch the overlay binding so
+    # Path.home changes alone cannot miss a custom XDG layout in tests.
+    cfg = tmp_path / "config.json"
+    monkeypatch.setattr(overlay_actions, "CONFIG_FILE", cfg)
     assert overlay_actions.load_ring_opacity() == 1.0, "no config file"
-    cfg = tmp_path / ".config" / "juhradial" / "config.json"
-    cfg.parent.mkdir(parents=True)
     cfg.write_text(json.dumps({"radial": {"minimal_mode": False}}))
     assert overlay_actions.load_ring_opacity() == 1.0, "key not set: today's look"
     cfg.write_text(json.dumps({"radial": {"opacity": 55}}))

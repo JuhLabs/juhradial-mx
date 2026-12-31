@@ -10,6 +10,8 @@ Atomic writes (tmp + os.replace) to prevent corruption.
 SPDX-License-Identifier: GPL-3.0
 """
 
+from config_paths import CONFIG_DIR
+
 import copy
 import json
 import logging
@@ -22,7 +24,6 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 MACROS_DIR_NAME = "macros"
-CONFIG_DIR = Path.home() / ".config" / "juhradial"
 
 
 def get_macros_dir() -> Path:

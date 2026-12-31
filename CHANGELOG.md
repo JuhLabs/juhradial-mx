@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Screenshot portal actions, and a note for anyone who downgrades** - `screenshot_portal_clipboard`, `screenshot_portal_save` and `screenshot_portal_both` copy and/or save one desktop capture. A daemon from before this change does not know those names. If one of them is saved, that older daemon cannot read the configuration and starts from its built-in defaults until the action is changed back or the daemon is updated. The file itself is left as it is.
+
+### Fixed
+
+- **The Screenshot action works when its program is not installed** - On a native install, a missing screenshot program uses the Screenshot portal when PyGObject is available, and Flameshot otherwise. A bare `spectacle` on a Wayland session that is not KDE is treated the same way, because Spectacle only captures through KWin there. COSMIC keeps `cosmic-screenshot` when that program is installed. An installed program otherwise stays as configured, and the saved settings are not rewritten. Flatpak and Snap do not substitute. When no program and no fallback are available, a notification says what is missing instead of the action appearing to succeed.
+- **A missing PyGObject is reported as a missing package** - The portal screenshot helper used to blame a desktop with no Screenshot portal, on a stderr stream the menu discards. It now shows one notification asking for PyGObject (Python GObject introspection), including when the helper is started in the background. Cancelling a capture stays quiet, including when GNOME answers portal response 2 with no image (Escape on the capture UI).
+- **Files keeps the saved file manager when it is installed** - A slice that says `dolphin`, `nautilus` or `cosmic-files` runs that program when it is on `PATH`. `ShowFolders` is used when the program is missing, and for the `xdg-open ~` preset so a literal `~` is never handed to `xdg-open`.
+- **Generic mode and the trigger button follow `XDG_CONFIG_HOME`** - The daemon readers that used `$HOME/.config/juhradial/config.json` by hand now use the same XDG-aware path as the rest of the daemon.
+
 ## [0.4.5-beta.9] - 2026-12-17
 
 ### Changed

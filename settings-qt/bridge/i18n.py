@@ -21,8 +21,13 @@ from PyQt6.QtCore import QTranslator
 DOMAIN = "juhradial-settings"
 FALLBACK_DOMAIN = "juhradial"
 _SETTINGS_QT = Path(__file__).resolve().parents[1]
-CONFIG_PATH = (Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
-               / "juhradial" / "config.json")
+def xdg_home(variable, default):
+    """Resolve an absolute XDG base directory, retaining standard defaults."""
+    value = os.environ.get(variable, "")
+    return Path(value) if value and Path(value).is_absolute() else Path.home() / default
+
+
+CONFIG_PATH = xdg_home("XDG_CONFIG_HOME", ".config") / "juhradial" / "config.json"
 
 RTL_LANGUAGES = frozenset({"ar", "he"})
 

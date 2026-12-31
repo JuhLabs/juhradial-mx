@@ -21,6 +21,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Gio, Adw
 
+from config_paths import xdg_home
 from i18n import _, SUPPORTED_LANGUAGES
 from settings_config import (
     ConfigManager,
@@ -651,7 +652,7 @@ class SettingsPage(Gtk.ScrolledWindow):
     def _autostart_file():
         # The desktop reads $XDG_CONFIG_HOME/autostart, so honor the override
         # like install.sh does or the two writers target different files.
-        base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+        base = xdg_home("XDG_CONFIG_HOME", ".config")
         return Path(base) / "autostart" / "juhradial-mx.desktop"
 
     @staticmethod
